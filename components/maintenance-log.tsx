@@ -65,11 +65,16 @@ function MaintenanceLogSkeleton() {
 }
 
 interface MaintenanceLogProps {
+  managedByParent?: boolean;
   sharedDates?: MaintenanceDates;
   sharedUserData?: any;
 }
 
-export function MaintenanceLog({ sharedDates, sharedUserData }: MaintenanceLogProps = {}) {
+export function MaintenanceLog({
+  managedByParent = false,
+  sharedDates,
+  sharedUserData,
+}: MaintenanceLogProps = {}) {
   const [dates, setDates] = useState<MaintenanceDates>({});
   const [loading, setLoading] = useState(true);
   const [showDashboard, setShowDashboard] = useState(false);
@@ -120,7 +125,7 @@ export function MaintenanceLog({ sharedDates, sharedUserData }: MaintenanceLogPr
   }, [sharedDates]);
 
   useEffect(() => {
-    if (sharedDates !== undefined && sharedUserData !== undefined) {
+    if (managedByParent || (sharedDates !== undefined && sharedUserData !== undefined)) {
       return;
     }
 

@@ -1,6 +1,12 @@
-
 export type DialInFeedback = "perfect" | "good" | "bad";
 export type DrinkType = "ristretto" | "espresso" | "lungo";
+export type TasteFeedback = "sour" | "balanced" | "bitter" | "channeling";
+
+export interface DialInOptions {
+  dose?: number;
+  yieldGrams?: number;
+  taste?: TasteFeedback;
+}
 
 export interface DialInResult {
   targetTime: number;
@@ -8,6 +14,8 @@ export interface DialInResult {
   feedback: DialInFeedback;
   message: string;
   advice: string;
+  flowRate?: number;
+  ratio?: number;
 }
 
 const baseTimes: Record<DrinkType, number> = {
@@ -18,43 +26,85 @@ const baseTimes: Record<DrinkType, number> = {
 
 export function calculateSmartDialIn(
   drinkType: DrinkType,
-  roastLevel: number, // Assuming 1-5 scale
-  time: number
+  roastLevel: number, // 1-5 scale
+  time: number,
+  options: DialInOptions = {}
 ): DialInResult {
-  const targetTime = baseTimes[drinkType] + (3 - roastLevel) * 2;
-  const deviation = Math.abs(time - targetTime);
+  const clampedRoast = Math.min(5, Math.max(1, roastLevel));
+  const safeTime = Math.max(0, time);
+  const rawTarget = baseTimes[drinkType] + (3 - clampedRoast) * 2;
+  const targetTime = Math.max(20, rawTarget);
+
+  const flowRate =
+    options.yieldGrams && options.yieldGrams > 0 && safeTime > 0
+      ? Number((options.yieldGrams / safeTime).toFixed(2))
+      : undefined;
+  const ratio =
+    options.dose && options.dose > 0 && options.yieldGrams && options.yieldGrams > 0
+      ? Number((options.yieldGrams / options.dose).toFixed(2))
+      : undefined;
+
+  if (safeTime <= 0) {
+    return {
+      targetTime,
+      actualTime: 0,
+      feedback: "bad",
+      message: "זמן החליטה חייב להיות גדול מ-0 שניות.",
+      advice: "הפעל את הטיימר בזמן החליטה ונסה שוב.",
+      ...(flowRate !== undefined ? { flowRate } : {}),
+      ...(ratio !== undefined ? { ratio } : {}),
+    };
+  }
+
+  const deviation = Math.abs(safeTime - targetTime);
   const deviationPercent = (deviation / targetTime) * 100;
 
   let feedback: DialInFeedback;
   let message: string;
   let advice = "";
 
-  if (deviationPercent <= 8) {
+  if (options.taste === "balanced") {
+    feedback = "perfect";
+    message = "חילוץ מעולה! הטעמים מאוזנים.";
+    advice = "";
+  } else if (options.taste === "channeling") {
+    feedback = "bad";
+    message = "זוהה צ'אנלינג (חילוץ לא אחיד).";
+    advice = "שפר פיזור (WDT) ודחיסה ישרה לפני שינוי טחינה 🎯";
+  } else if (options.taste === "sour") {
+    feedback = deviationPercent <= 15 ? "good" : "bad";
+    message = "השוט יצא חמוץ (תת-חילוץ).";
+    advice =
+      safeTime < targetTime
+        ? "טחן דק יותר ⬆️"
+        : "הארך יחס חליטה (עוד 3–5g משקה) או העלה טמפרטורה 🌡️";
+  } else if (options.taste === "bitter") {
+    feedback = deviationPercent <= 15 ? "good" : "bad";
+    message = "השוט יצא מר (חילוץ יתר).";
+    advice =
+      safeTime > targetTime
+        ? "טחן גס יותר ⬇️"
+        : "קצר יחס חליטה (עצור מוקדם יותר) או הורד טמפרטורה 🌡️";
+  } else if (deviationPercent <= 8) {
     feedback = "perfect";
     message = "חילוץ מעולה! הטעמים מאוזנים.";
   } else if (deviationPercent <= 15) {
     feedback = "good";
     message = "כמעט שם. נסה תיקון קל בטחינה לדיוק מקסימלי.";
-    if (time < targetTime) {
-      advice = "טחן דק יותר ⬆️";
-    } else {
-      advice = "טחן גס יותר ⬇️";
-    }
+    advice = safeTime < targetTime ? "טחן דק יותר ⬆️" : "טחן גס יותר ⬇️";
   } else {
     feedback = "bad";
     message = "החילוץ רחוק מהיעד. יש לשנות את רמת הטחינה באופן משמעותי.";
-    if (time < targetTime) {
-      advice = "טחן דק יותר ⬆️";
-    } else {
-      advice = "טחן גס יותר ⬇️";
-    }
+    advice = safeTime < targetTime ? "טחן דק יותר ⬆️" : "טחן גס יותר ⬇️";
   }
 
   return {
     targetTime,
-    actualTime: time,
+    actualTime: safeTime,
     feedback,
     message,
     advice,
+    ...(flowRate !== undefined ? { flowRate } : {}),
+    ...(ratio !== undefined ? { ratio } : {}),
   };
 }

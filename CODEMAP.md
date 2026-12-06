@@ -106,9 +106,9 @@ barista-mate/
   - `imageUrl`: Public HTTPS URL pointing to Firebase Storage.
   - `rating`: Float `0.5 - 5.0` (supports half stars).
   - `openedDate`: ISO date string (`YYYY-MM-DD`).
-- **`DialInRecord`**: Shot telemetry record (`drinkType`, `roastLevel`, `time`, `targetTime`, `feedback`, `advice`).
+- **`DialInRecord`**: Shot telemetry record (`drinkType`, `roastLevel`, `time`, `targetTime`, `feedback`, `advice`, `grindSetting`, `dose`, `yieldGrams`, `tasteFeedback`, `beanId`).
 - **`MaintenanceDates`**: Machine maintenance dates (`lastGroupHeadCleaning`, `lastBackflush`, `lastDescaling`, `waterFilterLastChanged`).
-- **`GeneralSettings`**: Machine metadata and spotlight reference (`machineName`, `activeBeanId`, `activeBeanOpenedDate`).
+- **`GeneralSettings`**: Machine & grinder metadata and spotlight reference (`machineName`, `grinderName`, `activeBeanId`, `activeBeanOpenedDate`).
 
 ### 3.2 Authentication & Session Flow
 1. **Bootstrap**: `app/layout.tsx` wraps the tree with `AuthProvider` (`lib/auth-context.tsx`).
@@ -130,7 +130,7 @@ barista-mate/
   - Deviation $\le 8\%$: `"perfect"` (balanced extraction).
   - Deviation $\le 15\%$: `"good"` (minor grind tweak recommended).
   - Deviation $> 15\%$: `"bad"` (significant grind tweak required).
-  - Directional Advice: If actual time < target $\rightarrow$ "טחן דק יותר ⬆️" (grind finer); if actual time > target $\rightarrow$ "טחן גס יותר ⬇️" (grind coarser).
+  - Directional Advice: Supports optional taste feedback (`sour`, `balanced`, `bitter`, `channeling`), flow rate (`g/s`), and ratio (`1:x`). If actual time < target $\rightarrow$ "טחן דק יותר ⬆️"; if actual time > target $\rightarrow$ "טחן גס יותר ⬇️"; if sour despite on-target time $\rightarrow$ extend ratio/temperature; if channeling $\rightarrow$ improve WDT/puck prep.
 
 #### Spotlight Bean Architecture (`components/bean-library.tsx`)
 - Decouples `activeBean` visually from the main library grid.

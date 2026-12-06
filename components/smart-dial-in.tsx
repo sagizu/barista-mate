@@ -6,8 +6,9 @@ import { Calculator, BookMarked, Timer, Play, Square, Target, Check, Share2 } fr
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { calculateSmartDialIn, type DialInResult, type DrinkType } from "@/lib/dial-in";
+import { calculateSmartDialIn, type DialInResult, type DrinkType, type TasteFeedback } from "@/lib/dial-in";
 import { saveLastShot, updateBean, getRecentShots } from "@/lib/firestore";
+import { trackEvent } from "@/lib/analytics";
 import { buildBeanShareUrl } from "@/lib/share-card";
 import { signInWithGoogle } from "@/lib/auth";
 import { db, auth } from "@/firebase-config";
@@ -59,16 +60,18 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
     const [grindSaved, setGrindSaved] = useState(false);
     const [doseGrams, setDoseGrams] = useState<string>(activeBean?.dose ? String(activeBean.dose) : "");
     const [yieldGrams, setYieldGrams] = useState<string>("");
+    const [tasteFeedback, setTasteFeedback] = useState<TasteFeedback | null>(null);
     const [recentShots, setRecentShots] = useState<DialInRecord[]>([]);
 
     useEffect(() => {
         if (activeBean) {
-            if (activeBean.roastLevel && roastLevel === 0) {
+            if (activeBean.roastLevel) {
                 setRoastLevel(activeBean.roastLevel);
             }
             setGrindInput(activeBean.grindSetting || "");
+            setDoseGrams(activeBean.dose ? String(activeBean.dose) : "");
         }
-    }, [activeBean?.id, activeBean?.roastLevel, activeBean?.grindSetting]);
+    }, [activeBean]);
   
     const [timer, setTimer] = useState(0);
     const [isTimerRunning, setIsTimerRunning] = useState(false);
@@ -91,10 +94,14 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
     useEffect(() => {
         const fetchLastShot = async () => {
             if (auth.currentUser) {
-                const lastShotRef = doc(db, 'users', auth.currentUser.uid, 'lastShot', 'current');
-                const docSnap = await getDoc(lastShotRef);
-                if (docSnap.exists()) {
-                    setLastShot(docSnap.data());
+                try {
+                    const lastShotRef = doc(db, 'users', auth.currentUser.uid, 'lastShot', 'current');
+                    const docSnap = await getDoc(lastShotRef);
+                    if (docSnap.exists()) {
+                        setLastShot(docSnap.data());
+                    }
+                } catch (err) {
+                    console.error("Failed to fetch last shot:", err);
                 }
             }
         };
@@ -110,29 +117,46 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
         });
     }, [activeBean?.id, isDemo]);
 
-  const handleCalculate = useCallback((finalTime: number) => {
+  const handleCalculate = useCallback((finalTime: number, selectedTaste?: TasteFeedback | null) => {
     if (!drinkType || roastLevel === 0) return;
-    const res = calculateSmartDialIn(drinkType, roastLevel, finalTime);
+    const parsedDoseVal = doseGrams ? parseFloat(doseGrams) : undefined;
+    const parsedYieldVal = yieldGrams ? parseFloat(yieldGrams) : undefined;
+    const trimmedGrind = grindInput.trim();
+    const dialOptions = {
+      ...(parsedDoseVal && parsedDoseVal > 0 ? { dose: parsedDoseVal } : {}),
+      ...(parsedYieldVal && parsedYieldVal > 0 ? { yieldGrams: parsedYieldVal } : {}),
+      ...(selectedTaste ? { taste: selectedTaste } : {}),
+    };
+    const res =
+      Object.keys(dialOptions).length > 0
+        ? calculateSmartDialIn(drinkType, roastLevel, finalTime, dialOptions)
+        : calculateSmartDialIn(drinkType, roastLevel, finalTime);
     setResult(res);
-    const parsedDose = doseGrams ? parseFloat(doseGrams) : undefined;
-    const parsedYield = yieldGrams ? parseFloat(yieldGrams) : undefined;
-    const newShot = {
+    if (!selectedTaste) {
+      setTasteFeedback(null);
+    }
+    const newShot: Omit<DialInRecord, 'createdAt'> = {
         drinkType,
         roastLevel,
         time: finalTime,
         targetTime: res.targetTime,
         feedback: res.feedback,
         advice: res.advice,
-        ...(parsedDose && parsedDose > 0 ? { dose: parsedDose } : {}),
-        ...(parsedYield && parsedYield > 0 ? { yieldGrams: parsedYield } : {}),
+        ...(trimmedGrind ? { grindSetting: trimmedGrind } : {}),
+        ...(parsedDoseVal && parsedDoseVal > 0 ? { dose: parsedDoseVal } : {}),
+        ...(parsedYieldVal && parsedYieldVal > 0 ? { yieldGrams: parsedYieldVal } : {}),
+        ...(selectedTaste ? { tasteFeedback: selectedTaste } : {}),
         ...(activeBean?.id ? { beanId: activeBean.id } : {}),
     };
     if (!isDemo) {
-      saveLastShot(newShot);
+      Promise.resolve(saveLastShot(newShot)).catch((err) => {
+        console.error("Failed to save last shot:", err);
+      });
       setRecentShots((prev) => [{ ...newShot, createdAt: new Date().toISOString() }, ...prev].slice(0, 5));
     }
+    trackEvent('dial_in_completed', { drink_type: drinkType, feedback: res.feedback });
     setLastShot(newShot);
-  }, [drinkType, roastLevel, isDemo, doseGrams, yieldGrams, activeBean]);
+  }, [drinkType, roastLevel, isDemo, doseGrams, yieldGrams, grindInput, activeBean]);
 
   const handleTimerToggle = () => {
     if (isTimerRunning) {
@@ -177,13 +201,18 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
 
   const handleUpdateActiveBeanGrind = async () => {
     if (!activeBean?.id) return;
-    await updateBean(activeBean.id, { grindSetting: grindInput.trim() || null });
-    setGrindSaved(true);
-    setTimeout(() => setGrindSaved(false), 2500);
+    try {
+      await updateBean(activeBean.id, { grindSetting: grindInput.trim() || null });
+      setGrindSaved(true);
+      setTimeout(() => setGrindSaved(false), 2500);
+    } catch (err) {
+      console.error("Failed to update active bean grind:", err);
+    }
   };
 
   const handleSharePerfectShot = async () => {
     if (!result) return;
+    trackEvent('share_clicked', { source: 'smart_dial_in' });
     const ratioNum =
       doseGrams && yieldGrams && parseFloat(doseGrams) > 0 && parseFloat(yieldGrams) > 0
         ? ` (יחס 1:${(parseFloat(yieldGrams) / parseFloat(doseGrams)).toFixed(1)})`
@@ -324,7 +353,40 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
               {result.advice && <p className="text-xl font-bold text-center py-2">{result.advice}</p>}
               <p className="text-sm opacity-90 text-center">
                 זמן יעד: <strong>{result.targetTime.toFixed(1)}s</strong> · בפועל: <strong>{result.actualTime.toFixed(1)}s</strong>
+                {result.flowRate ? <> · קצב: <strong dir="ltr" className="inline-block">{result.flowRate} g/s</strong></> : null}
               </p>
+              <div className="pt-2 space-y-1.5">
+                <p className="text-xs text-center opacity-80">איך היה הטעם? (משפר את ההמלצה)</p>
+                <div className="flex flex-wrap justify-center gap-1.5">
+                  {(
+                    [
+                      { key: 'sour', label: 'חמוץ' },
+                      { key: 'balanced', label: 'מאוזן ✨' },
+                      { key: 'bitter', label: 'מר' },
+                      { key: 'channeling', label: "צ'אנלינג" },
+                    ] as const
+                  ).map(({ key, label }) => (
+                    <Button
+                      key={key}
+                      type="button"
+                      size="sm"
+                      variant={tasteFeedback === key ? "default" : "outline"}
+                      onClick={() => {
+                        setTasteFeedback(key);
+                        handleCalculate(result.actualTime, key);
+                      }}
+                      className={cn(
+                        "h-7 px-2.5 text-xs",
+                        tasteFeedback === key
+                          ? "bg-[#C67C4E] text-white"
+                          : "border-[#3E2C22] bg-[#1F1712]/70 text-[#EAE0D5] hover:bg-[#2a1d18]"
+                      )}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
               {activeBean && (
                 <div className="flex items-center justify-center gap-2 pt-2">
                   <Input
@@ -387,6 +449,7 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
                     className="rounded-lg border border-[#3E2C22] bg-[#0f0a08]/60 px-2.5 py-1 text-xs text-[#EAE0D5]/80"
                   >
                     {translateDrinkType(shot.drinkType)} · {Number(shot.time).toFixed(1)}s
+                    {shot.grindSetting ? ` · טחינה ${shot.grindSetting}` : ''}
                     {shot.dose && shot.yieldGrams ? ` · ${shot.dose}g→${shot.yieldGrams}g` : ''}
                   </span>
                 ))}

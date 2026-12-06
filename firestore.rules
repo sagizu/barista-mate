@@ -10,7 +10,7 @@ rules_version = '2';
 //   - email: string | null (optional, <= 320 chars)
 //   - displayName: string | null (optional, <= 200 chars)
 //   - createdAt: timestamp (optional, set to request.time on create, immutable on update)
-//   - settings: map (optional, contains 'general' map with machineName, activeBeanId, activeBeanOpenedDate)
+//   - settings: map (optional, contains 'general' map with machineName, grinderName, activeBeanId, activeBeanOpenedDate)
 //   - preferences: map (optional, contains 'maintenanceFrequencies' map)
 //   - pushToken: string | null (optional, <= 4096 chars)
 //   - pushTokens: list<string> (optional, <= 50 items)
@@ -55,6 +55,7 @@ rules_version = '2';
 //   - dose: number (optional, > 0)
 //   - beanId: string | null (optional, <= 200 chars)
 //   - yieldGrams: number | null (optional, > 0)
+//   - tasteFeedback: string | null (optional, 'sour' | 'balanced' | 'bitter' | 'channeling')
 //   - createdAt: timestamp (optional, matches request.time on write)
 //
 // Subcollection: users/{userId}/roasters/{docId}
@@ -137,8 +138,9 @@ service cloud.firestore {
               data.settings.keys().hasOnly(['general']) &&
               (!('general' in data.settings) ||
                (data.settings.general is map &&
-                data.settings.general.keys().hasOnly(['machineName', 'activeBeanId', 'activeBeanOpenedDate']) &&
+                data.settings.general.keys().hasOnly(['machineName', 'grinderName', 'activeBeanId', 'activeBeanOpenedDate']) &&
                 isValidOptionalNullableString(data.settings.general, 'machineName', 200) &&
+                isValidOptionalNullableString(data.settings.general, 'grinderName', 200) &&
                 isValidOptionalNullableString(data.settings.general, 'activeBeanId', 200) &&
                 isValidOptionalNullableString(data.settings.general, 'activeBeanOpenedDate', 100))));
     }
@@ -245,6 +247,7 @@ service cloud.firestore {
                'dose',
                'beanId',
                'yieldGrams',
+               'tasteFeedback',
                'createdAt'
              ]) &&
              data.drinkType is string && data.drinkType.size() <= 50 &&
@@ -257,6 +260,7 @@ service cloud.firestore {
              (!('dose' in data) || data.dose == null || (data.dose is number && data.dose > 0)) &&
              isValidOptionalNullableString(data, 'beanId', 200) &&
              (!('yieldGrams' in data) || data.yieldGrams == null || (data.yieldGrams is number && data.yieldGrams > 0)) &&
+             (!('tasteFeedback' in data) || data.tasteFeedback == null || data.tasteFeedback in ['sour', 'balanced', 'bitter', 'channeling']) &&
              (!('createdAt' in data) || data.createdAt == request.time);
     }
 

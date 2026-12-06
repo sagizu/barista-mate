@@ -88,3 +88,8 @@ $env:PATH = "C:\Users\bella\AppData\Local\Microsoft\WinGet\Packages\Git.MinGit_M
 Note on Next.js 16 builds in this environment:
 - If `npm run build` (Turbopack) fails in the sandbox due to Google Fonts (`Heebo`) network access or a Turbopack CSS worker issue on Windows, verify with `npx next build --webpack` (with network access if needed).
 
+Note on Firebase Rules deployment:
+- Project ID: `coffee-social-app-e8dda`.
+- Whenever `firestore.rules` or `storage.rules` are modified, deploy them with:
+  `npx -y firebase-tools@latest deploy --only firestore:rules,storage --project coffee-social-app-e8dda --non-interactive`
+

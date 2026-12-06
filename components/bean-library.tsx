@@ -26,7 +26,8 @@ import {
 import { useEffect, useState, useMemo } from "react";
 import { collection, onSnapshot, query, orderBy, doc } from "firebase/firestore";
 import { db, auth } from "@/firebase-config";
-import { deleteBean, updateGeneralSettings } from "@/lib/firestore";
+import { deleteBean, updateGeneralSettings, updateBean } from "@/lib/firestore";
+import { trackEvent } from "@/lib/analytics";
 import { format, parseISO, differenceInDays } from "date-fns";
 import type { SavedBean, GeneralSettings } from "@/lib/types";
 import { AddBeanDialog } from "@/components/add-bean-dialog";
@@ -78,6 +79,7 @@ function BeanLibrarySkeleton() {
 }
 
 interface BeanLibraryProps {
+  managedByParent?: boolean;
   sharedBeans?: SavedBean[];
   sharedGeneralSettings?: GeneralSettings;
 }
@@ -97,7 +99,11 @@ const sortBeansByRoasterAndName = (list: SavedBean[]) => {
   });
 };
 
-export function BeanLibrary({ sharedBeans, sharedGeneralSettings }: BeanLibraryProps = {}) {
+export function BeanLibrary({
+  managedByParent = false,
+  sharedBeans,
+  sharedGeneralSettings,
+}: BeanLibraryProps = {}) {
   const [beans, setBeans] = useState<SavedBean[]>([]);
   const [filteredBeans, setFilteredBeans] = useState<SavedBean[]>([]);
   const [loading, setLoading] = useState(true);
@@ -197,7 +203,7 @@ export function BeanLibrary({ sharedBeans, sharedGeneralSettings }: BeanLibraryP
   }, [sharedBeans]);
 
   useEffect(() => {
-    if (sharedBeans !== undefined && sharedGeneralSettings !== undefined) {
+    if (managedByParent || (sharedBeans !== undefined && sharedGeneralSettings !== undefined)) {
       return;
     }
 
@@ -237,10 +243,19 @@ export function BeanLibrary({ sharedBeans, sharedGeneralSettings }: BeanLibraryP
 
   const handleSetActive = async (id: string | null) => {
      if (!auth.currentUser) return;
-     if (id) {
-         await updateGeneralSettings({ activeBeanId: id, activeBeanOpenedDate: format(new Date(), 'yyyy-MM-dd') });
-     } else {
+     try {
+       if (id) {
+         const selectedBean = beans.find((b) => b.id === id);
+         const openedDate = selectedBean?.openedDate || format(new Date(), 'yyyy-MM-dd');
+         await updateGeneralSettings({ activeBeanId: id, activeBeanOpenedDate: openedDate });
+         if (selectedBean && !selectedBean.openedDate) {
+           await updateBean(id, { openedDate });
+         }
+       } else {
          await updateGeneralSettings({ activeBeanId: null, activeBeanOpenedDate: "" });
+       }
+     } catch (err) {
+       console.error("Failed to update active bean:", err);
      }
   };
 
@@ -266,6 +281,7 @@ export function BeanLibrary({ sharedBeans, sharedGeneralSettings }: BeanLibraryP
   };
 
   const handleShare = async (bean: SavedBean) => {
+    trackEvent('share_clicked', { source: 'bean_library_text' });
     const shareUrl = buildBeanShareUrl(bean);
     const shareText = `הנה הכיול שעבד לי ל-${bean.beanName} של ${bean.roasterName} ☕${bean.grindSetting ? `\nדרגת טחינה: ${bean.grindSetting}` : ''}${bean.flavorTags && bean.flavorTags.length > 0 ? `\nטעמים: ${bean.flavorTags.join(', ')}` : ''}\n\nלחץ להוסיף ישר לרשימה שלך:\n${shareUrl}`;
     

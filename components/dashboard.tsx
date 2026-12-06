@@ -43,13 +43,59 @@ import { PwaInstallBanner } from "./pwa-install-banner";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { CoffeePassport } from "./coffee-passport";
 
+function FeedbackTriggerButton({
+  feedbackSent,
+  onClick,
+}: {
+  feedbackSent: boolean;
+  onClick: () => void;
+}) {
+  const [pulseClass, setPulseClass] = useState("animate-soft-pulse-initial");
+
+  useEffect(() => {
+    if (feedbackSent) {
+      setPulseClass("");
+      return;
+    }
+    const initialTimer = setTimeout(() => {
+      setPulseClass("");
+    }, 3600);
+
+    const intervalTimer = setInterval(() => {
+      setPulseClass("animate-soft-pulse");
+      setTimeout(() => {
+        setPulseClass("");
+      }, 1200);
+    }, 60000);
+
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(intervalTimer);
+    };
+  }, [feedbackSent]);
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={onClick}
+      aria-label="פידבק"
+      className={`relative ${!feedbackSent ? pulseClass : ""} rounded-full`}
+    >
+      <MessageSquare className="h-5 w-5 text-[#E6D2B5]" />
+      {!feedbackSent && (
+        <span className="absolute top-2 right-2 w-2 h-2 bg-[#C67C4E] rounded-full border border-[#1F1712] z-10" />
+      )}
+    </Button>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const [tab, setTab] = useState("beans");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
-  const [pulseClass, setPulseClass] = useState("animate-soft-pulse-initial");
   const [feedbackSent, setFeedbackSent] = useState(false);
 
   useEffect(() => {
@@ -84,18 +130,6 @@ export default function Dashboard() {
       setHasDialIn(false);
       return;
     }
-
-    // Feedback Pulse Animation Timer Logic
-    const initialTimer = setTimeout(() => {
-      setPulseClass("");
-    }, 3600); // 3 iterations * 1.2s
-
-    const intervalTimer = setInterval(() => {
-      setPulseClass("animate-soft-pulse");
-      setTimeout(() => {
-        setPulseClass("");
-      }, 1200);
-    }, 60000); // Every 60s
 
     const userRef = doc(db, 'users', user.uid);
     const unsubscribeUser = onSnapshot(userRef, (snapshot) => {
@@ -159,8 +193,6 @@ export default function Dashboard() {
       unsubscribeMaintenance();
       unsubscribeLastShot();
       unsubscribeFCM?.();
-      clearTimeout(initialTimer);
-      clearInterval(intervalTimer);
     };
   }, [user]);
 
@@ -192,6 +224,7 @@ export default function Dashboard() {
   const openSettings = () => {
     setSettingsInput({
       machineName: settings.machineName || "",
+      grinderName: settings.grinderName || "",
       activeBeanId: settings.activeBeanId || null,
       activeBeanOpenedDate: settings.activeBeanOpenedDate || "",
     });
@@ -253,6 +286,7 @@ return (
               </div>
               <div className="text-[#C67C4E] text-sm font-medium truncate hidden sm:inline-flex items-center gap-2">
                 {settings.machineName && <span title={settings.machineName}>· {settings.machineName}</span>}
+                {settings.grinderName && <span title={settings.grinderName}>· {settings.grinderName}</span>}
                 {activeBean && (
                   <span title={activeBean.beanName} className="inline-flex items-baseline gap-1">
                     <span>· {activeBean.beanName}</span>
@@ -273,16 +307,10 @@ return (
                   <span>מדד קפאין</span>
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                size="icon"
+              <FeedbackTriggerButton
+                feedbackSent={feedbackSent}
                 onClick={() => setFeedbackOpen(true)}
-                aria-label="פידבק"
-                className={`relative ${!feedbackSent ? pulseClass : ""} rounded-full`}
-              >
-                <MessageSquare className="h-5 w-5 text-[#E6D2B5]" />
-                {!feedbackSent && <span className="absolute top-2 right-2 w-2 h-2 bg-[#C67C4E] rounded-full border border-[#1F1712] z-10" />}
-              </Button>
+              />
               <Button
                 variant="ghost"
                 size="icon"
@@ -379,8 +407,17 @@ return (
                 <Label htmlFor="machine-name">שם המכונה שלי</Label>
                 <Input
                   id="machine-name"
-                  value={settingsInput.machineName}
+                  value={settingsInput.machineName || ""}
                   onChange={(e) => handleSettingChange("machineName", e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="grinder-name">שם המטחנה שלי</Label>
+                <Input
+                  id="grinder-name"
+                  placeholder="למשל Niche Zero / DF64 / Eureka Mignon"
+                  value={settingsInput.grinderName || ""}
+                  onChange={(e) => handleSettingChange("grinderName", e.target.value)}
                 />
               </div>
               <div className="space-y-4 pt-4 border-t border-[#3E2C22]">
@@ -453,6 +490,7 @@ return (
           </TabsList>
           <TabsContent value="beans" className="w-full mt-0 overflow-y-auto">
             <BeanLibrary
+              managedByParent
               sharedBeans={beansLoaded ? beans : undefined}
               sharedGeneralSettings={userData !== null ? settings : undefined}
             />
@@ -462,6 +500,7 @@ return (
           </TabsContent>
           <TabsContent value="maintenance" className="w-full mt-0">
             <MaintenanceLog
+              managedByParent
               sharedDates={maintenanceLoaded ? maintenanceDates : undefined}
               sharedUserData={userData !== null ? userData : undefined}
             />

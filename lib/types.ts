@@ -1,5 +1,5 @@
 
-import { DialInFeedback, DrinkType } from "./dial-in";
+import { DialInFeedback, DrinkType, TasteFeedback } from "./dial-in";
 
 export type RoastLevel = 1 | 2 | 3 | 4 | 5;
 
@@ -19,6 +19,7 @@ export interface DialInRecord {
   grindSetting?: string;
   dose?: number;
   yieldGrams?: number;
+  tasteFeedback?: TasteFeedback;
   beanId?: string | null;
   createdAt: string;
 }
@@ -53,6 +54,7 @@ export interface MaintenanceDates {
 
 export interface GeneralSettings {
   machineName?: string;
+  grinderName?: string;
   activeBeanId?: string | null;
   activeBeanOpenedDate?: string;
 }

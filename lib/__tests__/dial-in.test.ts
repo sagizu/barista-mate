@@ -74,4 +74,35 @@ describe("calculateSmartDialIn", () => {
             expect(result.feedback).toBe("bad");
         });
     });
+
+    describe("Domain accuracy & taste feedback", () => {
+        it("enforces a minimum 20s target time for dark-roast ristretto", () => {
+            const result = calculateSmartDialIn("ristretto", 5, 20);
+            expect(result.targetTime).toBe(20);
+            expect(result.feedback).toBe("perfect");
+        });
+
+        it("handles zero or negative time gracefully", () => {
+            const result = calculateSmartDialIn("espresso", 3, 0);
+            expect(result.feedback).toBe("bad");
+            expect(result.actualTime).toBe(0);
+        });
+
+        it("calculates flowRate and ratio when dose and yieldGrams are provided", () => {
+            const result = calculateSmartDialIn("espresso", 3, 28, { dose: 18, yieldGrams: 36 });
+            expect(result.ratio).toBe(2);
+            expect(result.flowRate).toBeCloseTo(1.29, 2);
+        });
+
+        it("suggests extending ratio/temp when shot is sour despite on-target time", () => {
+            const result = calculateSmartDialIn("espresso", 1, 32, { taste: "sour" });
+            expect(result.advice).toContain("הארך יחס חליטה");
+        });
+
+        it("suggests WDT/prep when channeling is reported", () => {
+            const result = calculateSmartDialIn("espresso", 3, 28, { taste: "channeling" });
+            expect(result.feedback).toBe("bad");
+            expect(result.advice).toContain("WDT");
+        });
+    });
 });
