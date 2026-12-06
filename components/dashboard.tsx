@@ -251,7 +251,7 @@ return (
                 <Coffee className="h-7 w-7" />
                 <span className="font-semibold text-lg">Barista Mate</span>
               </div>
-              <div className="text-[#C67C4E] text-sm font-medium truncate hidden sm:inline-flex items-center space-x-2">
+              <div className="text-[#C67C4E] text-sm font-medium truncate hidden sm:inline-flex items-center gap-2">
                 {settings.machineName && <span title={settings.machineName}>· {settings.machineName}</span>}
                 {activeBean && (
                   <span title={activeBean.beanName} className="inline-flex items-baseline gap-1">
@@ -314,9 +314,18 @@ return (
                       </div>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator className="bg-[#3E2C22]" />
+                    {!user.isAnonymous && (
+                      <DropdownMenuItem
+                        onClick={() => setPassportOpen(true)}
+                        className="sm:hidden cursor-pointer focus:bg-[#3E2C22] focus:text-[#EAE0D5]"
+                      >
+                        <Award className="ml-2 h-4 w-4 text-[#C67C4E]" />
+                        <span>מדד קפאין</span>
+                      </DropdownMenuItem>
+                    )}
                     <UserSettingsDialog userBeans={beans}>
                       <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer focus:bg-[#3E2C22] focus:text-[#EAE0D5]">
-                        <Settings className="mr-2 h-4 w-4" />
+                        <Settings className="ml-2 h-4 w-4" />
                         <span>הגדרות חשבון</span>
                       </DropdownMenuItem>
                     </UserSettingsDialog>
@@ -324,7 +333,7 @@ return (
                       onClick={handleSignOut}
                       className="cursor-pointer focus:bg-[#3E2C22] focus:text-[#EAE0D5]"
                     >
-                      <LogOut className="mr-2 h-4 w-4" />
+                      <LogOut className="ml-2 h-4 w-4" />
                       <span>התנתק</span>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -422,15 +431,14 @@ return (
       )}
 
       <main className="flex-1 w-full container mx-auto px-4 py-8 max-w-7xl">
-        {beansLoaded && userData !== null && !(beans.length > 0 && hasDialIn && (Boolean(userData?.pushToken) || (Array.isArray(userData?.pushTokens) && userData.pushTokens.length > 0))) ? (
+        <PwaInstallBanner />
+        {beansLoaded && userData !== null && !(beans.length > 0 && hasDialIn && (Boolean(userData?.pushToken) || (Array.isArray(userData?.pushTokens) && userData.pushTokens.length > 0))) && (
           <OnboardingChecklist
             hasBean={beans.length > 0}
             hasDialIn={hasDialIn}
             hasPush={Boolean(userData?.pushToken) || (Array.isArray(userData?.pushTokens) && userData.pushTokens.length > 0)}
             onNavigateTab={setTab}
           />
-        ) : (
-          <PwaInstallBanner />
         )}
         <Tabs value={tab} onValueChange={setTab} className="w-full flex flex-col items-center">
           <TabsList className="grid w-full h-auto grid-cols-3 gap-2 sm:h-10 max-w-xl mb-6">

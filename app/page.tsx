@@ -7,8 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { signInWithGoogle, signInAsGuest } from '@/lib/auth';
 import { trackEvent } from '@/lib/analytics';
-import { db } from '@/firebase-config';
-import { collection, getCountFromServer } from 'firebase/firestore';
 import { SmartDialIn } from '@/components/smart-dial-in';
 import React, { useEffect, useState } from 'react';
 
@@ -21,18 +19,14 @@ const LandingPage = () => {
     let active = true;
     async function loadStats() {
       try {
-        const [roastersSnap, beansSnap] = await Promise.all([
-          getCountFromServer(collection(db, 'global_roasters')),
-          getCountFromServer(collection(db, 'global_beans')),
-        ]);
-        if (!active) return;
-        const roasters = roastersSnap.data().count;
-        const beans = beansSnap.data().count;
-        if (roasters > 0 && beans > 0) {
-          setCommunityStats({ roasters, beans });
+        const res = await fetch('/api/catalog/stats');
+        if (!res.ok || !active) return;
+        const data = await res.json();
+        if (data?.roasters > 0 && data?.beans > 0) {
+          setCommunityStats({ roasters: data.roasters, beans: data.beans });
         }
       } catch {
-        // Ignore if offline or unauthenticated in restricted environments
+        // Ignore if offline
       }
     }
     loadStats();
@@ -180,11 +174,10 @@ const LandingPage = () => {
 
 export default function Home() {
     const { user, loading } = useAuth();
-    const loadingStyle = { '--background-cream': '#F5F5DC' } as React.CSSProperties;
 
     if (loading) {
         return (
-            <div className="flex min-h-screen flex-col items-center justify-center bg-cream-100" style={loadingStyle}>
+            <div className="flex min-h-screen flex-col items-center justify-center bg-[#0f0a08]">
                 <Loader2 className="h-12 w-12 animate-spin text-[#C67C4E]" />
             </div>
         );

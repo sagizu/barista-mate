@@ -111,7 +111,7 @@ export function BeanCombobox({ roasterName, value, onChange, "aria-labelledby": 
                       value={`add_new_${searchQuery}`}
                       className="text-[#C67C4E] font-medium"
                   >
-                      <PlusCircle className="mr-2 h-4 w-4" />
+                      <PlusCircle className="ml-2 h-4 w-4" />
                       הוסף פול שאינו ברשימה: "{searchQuery}"
                   </CommandItem>
               )}

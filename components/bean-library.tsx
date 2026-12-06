@@ -13,6 +13,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useEffect, useState, useMemo } from "react";
 import { collection, onSnapshot, query, orderBy, doc } from "firebase/firestore";
 import { db, auth } from "@/firebase-config";
@@ -93,6 +103,7 @@ export function BeanLibrary({ sharedBeans, sharedGeneralSettings }: BeanLibraryP
   const [loading, setLoading] = useState(true);
   const [addBeanOpen, setAddBeanOpen] = useState(false);
   const [editingBean, setEditingBean] = useState<SavedBean | Partial<SavedBean> | null>(null);
+  const [beanToDelete, setBeanToDelete] = useState<SavedBean | null>(null);
   
   const [libraryTab, setLibraryTab] = useState<"library" | "discover">("library");
   const [searchQuery, setSearchQuery] = useState("");
@@ -238,8 +249,15 @@ export function BeanLibrary({ sharedBeans, sharedGeneralSettings }: BeanLibraryP
     setAddBeanOpen(true);
   };
 
-  const handleDelete = async (id: string) => {
-    await deleteBean(id);
+  const handleConfirmDelete = async () => {
+    if (!beanToDelete) return;
+    try {
+      await deleteBean(beanToDelete.id);
+    } catch (err) {
+      console.error("Failed to delete bean:", err);
+    } finally {
+      setBeanToDelete(null);
+    }
   };
 
   const handleDialogClose = () => {
@@ -457,7 +475,7 @@ export function BeanLibrary({ sharedBeans, sharedGeneralSettings }: BeanLibraryP
                     <span>ערוך</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onClick={() => handleDelete(bean.id)}
+                    onClick={() => setBeanToDelete(bean)}
                     aria-label="מחק"
                     className="cursor-pointer text-red-400 focus:bg-[#3E2C22] focus:text-red-300"
                   >
@@ -692,7 +710,7 @@ export function BeanLibrary({ sharedBeans, sharedGeneralSettings }: BeanLibraryP
                               <span>ערוך</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                              onClick={() => handleDelete(bean.id)}
+                              onClick={() => setBeanToDelete(bean)}
                               aria-label="מחק"
                               className="cursor-pointer text-red-400 focus:bg-[#3E2C22] focus:text-red-300"
                             >
@@ -930,6 +948,30 @@ export function BeanLibrary({ sharedBeans, sharedGeneralSettings }: BeanLibraryP
         beanToEdit={editingBean}
         onDialogClose={handleDialogClose}
       />
+
+      <AlertDialog open={Boolean(beanToDelete)} onOpenChange={(open) => !open && setBeanToDelete(null)}>
+        <AlertDialogContent className="bg-[#1F1712] border-[#3E2C22] text-[#EAE0D5]">
+          <AlertDialogHeader>
+            <AlertDialogTitle>מחיקת פול מהספרייה</AlertDialogTitle>
+            <AlertDialogDescription className="text-[#EAE0D5]/80">
+              {beanToDelete
+                ? `האם אתה בטוח שברצונך למחוק את "${beanToDelete.beanName}" (${beanToDelete.roasterName})? פעולה זו אינה הפיכה.`
+                : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel className="bg-transparent border-[#3E2C22] text-[#EAE0D5] hover:bg-[#3E2C22]">
+              ביטול
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              className="bg-red-600 text-white hover:bg-red-700"
+            >
+              מחק
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

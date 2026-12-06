@@ -305,86 +305,95 @@ export function MaintenanceLog({ sharedDates, sharedUserData }: MaintenanceLogPr
     return <MaintenanceLogSkeleton />;
   }
 
+  const notificationsBanner = (
+    <div className="bg-[#1F1712]/80 border border-[#3E2C22] rounded-lg p-4 flex flex-col gap-3">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex items-center gap-3 text-right">
+          <div className="bg-[#C67C4E]/20 p-2 rounded-full hidden sm:block">
+            <Bell className="h-5 w-5 text-[#C67C4E]" />
+          </div>
+          <div>
+            <h4 className="text-[#E6D2B5] font-semibold text-sm">התראות תחזוקה</h4>
+            <p className="text-[#EAE0D5]/70 text-xs mt-1">
+              קבלו תזכורת אוטומטית כשהגיע הזמן לנקות את המכונה.
+            </p>
+          </div>
+        </div>
+
+        {pushEnabled ? (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleTestPush}
+              disabled={testPushLoading || pushLoading}
+              className="border-[#C67C4E]/50 text-[#E6D2B5] hover:bg-[#C67C4E]/10"
+            >
+              <Send className="h-3.5 w-3.5 ml-1.5" />
+              {testPushLoading ? 'שולח...' : 'שלח התראת בדיקה'}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleDisablePush}
+              disabled={pushLoading || testPushLoading}
+              className="border-[#3E2C22] text-[#EAE0D5] hover:text-red-400"
+            >
+              ביטול התראות
+            </Button>
+          </div>
+        ) : (
+          <Button
+            onClick={handleEnablePush}
+            disabled={pushLoading}
+            size="sm"
+            className="bg-[#C67C4E] hover:bg-[#C67C4E]/90 text-white shadow-lg"
+          >
+            <Bell className="h-4 w-4 ml-2" />
+            הפעלת התראות
+          </Button>
+        )}
+      </div>
+      {testPushStatus && (
+        <p
+          role="status"
+          aria-live="polite"
+          className={`text-xs text-right ${
+            testPushStatus.type === 'success' ? 'text-emerald-400' : 'text-red-400'
+          }`}
+        >
+          {testPushStatus.message}
+        </p>
+      )}
+    </div>
+  );
+
   if (isEmpty && !showDashboard) {
     return (
-      <EmptyState
-        icon={Wrench}
-        title="שמור על התחזוקה של המכונה שלך"
-        description="כאן תוכל לתעד ניקיונות, החלפת פילטרים ותחזוקה שוטפת כדי להבטיח קפה מעולה בכל פעם."
-        action={
-          <Button
-            onClick={() => setShowDashboard(true)}
-            className="bg-[#C67C4E] text-white hover:bg-[#C67C4E]/90"
-          >
-            <PlusCircle className="h-4 w-4 ml-2" />
-            התחל לתעד
-          </Button>
-        }
-      />
+      <div className="space-y-6">
+        {notificationsBanner}
+        <EmptyState
+          icon={Wrench}
+          title="שמור על התחזוקה של המכונה שלך"
+          description="כאן תוכל לתעד ניקיונות, החלפת פילטרים ותחזוקה שוטפת כדי להבטיח קפה מעולה בכל פעם."
+          action={
+            <Button
+              onClick={() => setShowDashboard(true)}
+              className="bg-[#C67C4E] text-white hover:bg-[#C67C4E]/90"
+            >
+              <PlusCircle className="h-4 w-4 ml-2" />
+              התחל לתעד
+            </Button>
+          }
+        />
+      </div>
     );
   }
 
   return (
     <div className="space-y-6">
       {/* Notifications Banner */}
-      <div className="bg-[#1F1712]/80 border border-[#3E2C22] rounded-lg p-4 flex flex-col gap-3">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3 text-right">
-            <div className="bg-[#C67C4E]/20 p-2 rounded-full hidden sm:block">
-              <Bell className="h-5 w-5 text-[#C67C4E]" />
-            </div>
-            <div>
-              <h4 className="text-[#E6D2B5] font-semibold text-sm">התראות תחזוקה</h4>
-              <p className="text-[#EAE0D5]/70 text-xs mt-1">
-                קבלו תזכורת אוטומטית כשהגיע הזמן לנקות את המכונה.
-              </p>
-            </div>
-          </div>
-
-          {pushEnabled ? (
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleTestPush}
-                disabled={testPushLoading || pushLoading}
-                className="border-[#C67C4E]/50 text-[#E6D2B5] hover:bg-[#C67C4E]/10"
-              >
-                <Send className="h-3.5 w-3.5 ml-1.5" />
-                {testPushLoading ? 'שולח...' : 'שלח התראת בדיקה'}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleDisablePush}
-                disabled={pushLoading || testPushLoading}
-                className="border-[#3E2C22] text-[#EAE0D5] hover:text-red-400"
-              >
-                ביטול התראות
-              </Button>
-            </div>
-          ) : (
-            <Button
-              onClick={handleEnablePush}
-              disabled={pushLoading}
-              size="sm"
-              className="bg-[#C67C4E] hover:bg-[#C67C4E]/90 text-white shadow-lg"
-            >
-              <Bell className="h-4 w-4 ml-2" />
-              הפעלת התראות
-            </Button>
-          )}
-        </div>
-        {testPushStatus && (
-          <p
-            className={`text-xs text-right ${
-              testPushStatus.type === 'success' ? 'text-emerald-400' : 'text-red-400'
-            }`}
-          >
-            {testPushStatus.message}
-          </p>
-        )}
-      </div>
+      {notificationsBanner}
 
       <div className="grid gap-4 md:grid-cols-2">
         {MAINTENANCE_TASKS.map(({ key, label, defaultFrequency }) => {

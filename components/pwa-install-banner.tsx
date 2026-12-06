@@ -10,6 +10,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const DISMISS_KEY = 'pwa_install_banner_dismissed';
+const DISMISS_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
 
 export function PwaInstallBanner() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -18,7 +19,15 @@ export function PwaInstallBanner() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (typeof window.localStorage?.getItem === 'function' && window.localStorage.getItem(DISMISS_KEY) === 'true') return;
+    if (typeof window.localStorage?.getItem === 'function') {
+      const stored = window.localStorage.getItem(DISMISS_KEY);
+      if (stored) {
+        const dismissedAt = Number(stored);
+        if (!Number.isNaN(dismissedAt) && Date.now() - dismissedAt < DISMISS_TTL_MS) {
+          return;
+        }
+      }
+    }
 
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
@@ -26,7 +35,8 @@ export function PwaInstallBanner() {
     if (isStandalone) return;
 
     const ua = window.navigator.userAgent.toLowerCase();
-    const isIos = /iphone|ipad|ipod/.test(ua) && !/crios|fxios/.test(ua);
+    const isIpadOs = /macintosh/.test(ua) && (window.navigator.maxTouchPoints || 0) > 1;
+    const isIos = (/iphone|ipad|ipod/.test(ua) || isIpadOs) && !/crios|fxios/.test(ua);
     if (isIos) {
       setShowIosTip(true);
       setDismissed(false);
@@ -48,7 +58,7 @@ export function PwaInstallBanner() {
   const handleDismiss = () => {
     setDismissed(true);
     if (typeof window !== 'undefined' && typeof window.localStorage?.setItem === 'function') {
-      window.localStorage.setItem(DISMISS_KEY, 'true');
+      window.localStorage.setItem(DISMISS_KEY, String(Date.now()));
     }
   };
 

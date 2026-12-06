@@ -27,6 +27,7 @@
 barista-mate/
 ├── app/                        # Next.js App Router root
 │   ├── api/                    # Backend API Route Handlers
+│   │   ├── catalog/stats/      # Cached public catalog counts (roasters & beans) for landing page social proof
 │   │   ├── catalog/sync/       # Authenticated catalog sync (CRON_SECRET for GET, registered Firebase ID token for POST)
 │   │   ├── cron/maintenance/   # Vercel cron handler for daily maintenance alerts
 │   │   └── test-push/          # Authenticated endpoint for testing push notifications

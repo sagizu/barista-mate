@@ -250,7 +250,7 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
             </div>
           )}
           {lastShot && (
-            <div className="text-sm text-gray-500 text-center">
+            <div className="text-sm text-[#EAE0D5]/75 text-center">
                 חישוב אחרון: {translateDrinkType(lastShot.drinkType)} | קלייה: {lastShot.roastLevel} | {lastShot.time.toFixed(1)} שניות
             </div>
           )}
@@ -258,10 +258,16 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
             <Label className="mb-3 block">1. בחר סוג משקה</Label>
             <div className="grid grid-cols-3 gap-2">
               {drinkOptions.map(({ type, label, ratio, Icon }) => (
-                <Button key={type} variant={drinkType === type ? "default" : "outline"} onClick={() => setDrinkType(type)} className="flex-col h-32">
-                  <Icon className="h-12 w-12 mb-1" />
+                <Button
+                  key={type}
+                  variant={drinkType === type ? "default" : "outline"}
+                  aria-pressed={drinkType === type}
+                  onClick={() => setDrinkType(type)}
+                  className="flex-col h-24 sm:h-28"
+                >
+                  <Icon className="h-8 w-8 sm:h-10 sm:w-10 mb-1" />
                   <span className="font-semibold">{label}</span>
-                  <span className="text-xs opacity-80">{ratio}</span>
+                  <span dir="ltr" className="text-xs opacity-80 inline-block">{ratio}</span>
                 </Button>
               ))}
             </div>
@@ -300,7 +306,7 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
           </div>
           {liveRatio && (
             <p className="text-xs text-center text-[#C67C4E] font-medium">
-              יחס חליטה: <strong>1:{liveRatio}</strong> ({parsedDose}g → {parsedYield}g)
+              יחס חליטה: <strong dir="ltr" className="inline-block">1:{liveRatio}</strong> (<span dir="ltr" className="inline-block">{parsedDose}g → {parsedYield}g</span>)
             </p>
           )}
           
@@ -313,7 +319,7 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
           </div>
 
           {result && (
-            <div className={cn("rounded-lg border p-4 space-y-2", feedbackStyles[result.feedback])}>
+            <div role="status" aria-live="polite" className={cn("rounded-lg border p-4 space-y-2", feedbackStyles[result.feedback])}>
               <p className="font-semibold text-center">{result.message}</p>
               {result.advice && <p className="text-xl font-bold text-center py-2">{result.advice}</p>}
               <p className="text-sm opacity-90 text-center">
