@@ -182,6 +182,7 @@ export function MaintenanceLog({ sharedDates, sharedUserData }: MaintenanceLogPr
         setLoading(false);
       },
       (error) => {
+        setLoading(false);
         if (error.code === 'permission-denied') return;
         console.error('MaintenanceLog log error:', error);
       }

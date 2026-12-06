@@ -3,6 +3,10 @@ import * as admin from 'firebase-admin';
 import { adminDb, adminMessaging, adminAuth } from '@/lib/firebase-admin';
 
 export async function POST(request: Request) {
+  if (!adminAuth || !adminDb || !adminMessaging) {
+    return NextResponse.json({ error: 'Service unavailable' }, { status: 503 });
+  }
+
   try {
     const authHeader = request.headers.get('authorization');
     const bearerToken = authHeader?.startsWith('Bearer ')
@@ -22,35 +26,38 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized: Invalid ID token' }, { status: 401 });
     }
 
-    const { userId: bodyUserId, token } = await request.json();
+    const requestBody = await request.json().catch(() => ({}));
+    const { userId: bodyUserId, token } = requestBody || {};
     if (bodyUserId && bodyUserId !== verifiedUid) {
       return NextResponse.json({ error: 'Forbidden: User ID mismatch' }, { status: 403 });
     }
     const userId = verifiedUid;
 
-    const tokensSet = new Set<string>();
-    if (typeof token === 'string' && token) {
-      tokensSet.add(token);
-    }
-
+    const registeredTokens = new Set<string>();
     let userData: Record<string, any> = {};
     if (userId) {
       try {
         const userDoc = await adminDb.collection('users').doc(userId).get();
         userData = userDoc.data() || {};
         if (typeof userData.pushToken === 'string' && userData.pushToken) {
-          tokensSet.add(userData.pushToken);
+          registeredTokens.add(userData.pushToken);
         }
         if (Array.isArray(userData.pushTokens)) {
           for (const t of userData.pushTokens) {
             if (typeof t === 'string' && t) {
-              tokensSet.add(t);
+              registeredTokens.add(t);
             }
           }
         }
       } catch (dbErr) {
         console.error('Failed to read user tokens from Firestore in test-push:', dbErr);
       }
+    }
+
+    const tokensSet = new Set<string>(registeredTokens);
+    if (typeof token === 'string' && token && registeredTokens.has(token)) {
+      tokensSet.clear();
+      tokensSet.add(token);
     }
 
     const tokens = Array.from(tokensSet);
@@ -125,16 +132,16 @@ export async function POST(request: Request) {
 
     if (sentCount === 0) {
       return NextResponse.json(
-        { error: 'Failed to deliver test notification to registered devices', details: lastError },
+        { error: 'Failed to deliver test notification to registered devices' },
         { status: 500 }
       );
     }
 
     return NextResponse.json({ success: true, count: sentCount });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Test Push Error: ", error);
     return NextResponse.json(
-      { error: 'Failed to send test push', details: error?.message },
+      { error: 'Failed to send test push' },
       { status: 500 }
     );
   }

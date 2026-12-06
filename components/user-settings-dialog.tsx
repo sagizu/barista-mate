@@ -81,12 +81,12 @@ const UserSettingsDialog = ({ children, userBeans = [] }: UserSettingsDialogProp
         const batch = writeBatch(db);
         batch.update(userDocRef, { displayName });
         await batch.commit();
+        setOpen(false);
     } catch (err) {
       setError('שגיאה בעדכון השם.');
       console.error(err);
     } finally {
         setIsSaving(false);
-        setOpen(false);
     }
   };
 
@@ -100,8 +100,12 @@ const UserSettingsDialog = ({ children, userBeans = [] }: UserSettingsDialogProp
 
         // Delete user from auth
         await user.delete();
-    } catch (error) {
-        setError("שגיאה במחיקת החשבון. אנא נסה שוב.");
+    } catch (error: any) {
+        if (error?.code === 'auth/requires-recent-login') {
+          setError("לצורך אבטחה, יש להתנתק ולהתחבר מחדש לפני מחיקת החשבון.");
+        } else {
+          setError("שגיאה במחיקת החשבון. אנא נסה שוב.");
+        }
         console.error("Error deleting account:", error);
         setIsDeleting(false);
     }

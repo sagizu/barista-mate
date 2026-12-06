@@ -311,12 +311,16 @@ export const submitForVerification = async (type: 'roaster' | 'bean', data: any)
         if (!user) return; // Silent return if disconnected
         if (data?.isTestData) return;
 
-        // Immediately promote to global_roasters / global_beans via the server sync endpoint
-        if (typeof fetch === 'function') {
+        // Immediately promote to global_roasters / global_beans via the server sync endpoint (registered users only)
+        if (typeof fetch === 'function' && !user.isAnonymous && typeof user.getIdToken === 'function') {
             try {
+                const idToken = await user.getIdToken();
                 const res = await fetch('/api/catalog/sync', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${idToken}`,
+                    },
                     body: JSON.stringify({ type, data }),
                 });
                 if (res.ok) {

@@ -117,6 +117,15 @@ export function AddBeanDialog({
       return;
     }
 
+    if (bean.pricePaid !== undefined && bean.pricePaid !== null && bean.pricePaid < 0) {
+      setError("מחיר השקית אינו יכול להיות שלילי.");
+      return;
+    }
+    if (bean.bagWeightGrams !== undefined && bean.bagWeightGrams !== null && bean.bagWeightGrams <= 0) {
+      setError("משקל השקית חייב להיות גדול מ-0.");
+      return;
+    }
+
     setIsSaving(true);
     try {
       const beanToSave: Partial<SavedBean> = { ...bean };

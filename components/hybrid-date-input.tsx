@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
-import { format, parseISO } from 'date-fns';
+import { format, isValid, parseISO } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
@@ -24,7 +24,17 @@ export function HybridDateInput({
 }: HybridDateInputProps) {
   const dateInputRef = useRef<HTMLInputElement>(null);
 
-  const displayValue = value ? format(parseISO(value), 'dd/MM/yyyy') : '';
+  let displayValue = '';
+  if (value) {
+    try {
+      const parsed = parseISO(value);
+      if (isValid(parsed)) {
+        displayValue = format(parsed, 'dd/MM/yyyy');
+      }
+    } catch {
+      displayValue = '';
+    }
+  }
 
   const handleWrapperClick = () => {
     if (disabled) return;

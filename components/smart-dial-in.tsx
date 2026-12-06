@@ -132,7 +132,7 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
       setRecentShots((prev) => [{ ...newShot, createdAt: new Date().toISOString() }, ...prev].slice(0, 5));
     }
     setLastShot(newShot);
-  }, [drinkType, roastLevel, isDemo, doseGrams, yieldGrams, activeBean?.id]);
+  }, [drinkType, roastLevel, isDemo, doseGrams, yieldGrams, activeBean]);
 
   const handleTimerToggle = () => {
     if (isTimerRunning) {

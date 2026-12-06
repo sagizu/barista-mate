@@ -9,13 +9,13 @@ rules_version = '2';
 //   - uid: string (optional, immutable, matches userId)
 //   - email: string | null (optional, <= 320 chars)
 //   - displayName: string | null (optional, <= 200 chars)
-//   - createdAt: timestamp | string (optional)
-//   - settings: map (optional, contains general settings)
-//   - preferences: map (optional, contains maintenanceFrequencies)
+//   - createdAt: timestamp (optional, set to request.time on create, immutable on update)
+//   - settings: map (optional, contains 'general' map with machineName, activeBeanId, activeBeanOpenedDate)
+//   - preferences: map (optional, contains 'maintenanceFrequencies' map)
 //   - pushToken: string | null (optional, <= 4096 chars)
 //   - pushTokens: list<string> (optional, <= 50 items)
 //
-// Subcollection: users/{userId}/beans/{beanId} (and collectionGroup 'beans')
+// Subcollection: users/{userId}/beans/{beanId}
 // Fields:
 //   - id: string (optional, <= 200 chars)
 //   - roasterName: string (required, 1..200 chars)
@@ -28,14 +28,15 @@ rules_version = '2';
 //   - pricePaid: number | null (optional, >= 0)
 //   - bagWeightGrams: number | null (optional, > 0)
 //   - pricePerKilo: number | null (optional, >= 0)
-//   - createdAt: timestamp | string (optional)
+//   - createdAt: timestamp | string (optional, immutable on update)
 //   - openedDate: string | null (optional, <= 100 chars)
 //   - roastDate: string | null (optional, <= 64 chars)
 //   - dose: number | null (optional, > 0)
 //   - rating: number | null (optional, 0..5)
-//   - imageUrl: string | null (optional, <= 2048 chars)
+//   - imageUrl: string | null (optional, <= 2048 chars; when non-empty must start with https://firebasestorage.googleapis.com/)
 //
 // Subcollection: users/{userId}/maintenance/{docId}
+// Document ID: 'log' (writes restricted to docId == 'log')
 // Fields:
 //   - lastGroupHeadCleaning: string (optional, <= 100 chars)
 //   - lastBackflush: string (optional, <= 100 chars)
@@ -54,9 +55,10 @@ rules_version = '2';
 //   - dose: number (optional, > 0)
 //   - beanId: string | null (optional, <= 200 chars)
 //   - yieldGrams: number | null (optional, > 0)
-//   - createdAt: timestamp | string (optional)
+//   - createdAt: timestamp (optional, matches request.time on write)
 //
 // Subcollection: users/{userId}/roasters/{docId}
+// Document ID: 'private' (writes restricted to docId == 'private')
 // Fields:
 //   - names: list<string> (required, <= 500 items)
 //
@@ -67,12 +69,25 @@ rules_version = '2';
 //   - Read-only for authenticated users; writes managed by server (firebase-admin).
 //
 // Collection: pending_verification/{docId}
-//   - Authenticated users can create with submittedBy == request.auth.uid and status == 'pending'.
+// Fields:
+//   - type: string (required, 'roaster' | 'bean')
+//   - name: string | null (optional, <= 200 chars; required non-empty when type == 'roaster')
+//   - roasterName: string | null (optional, <= 200 chars; required non-empty when type == 'bean')
+//   - beanName: string | null (optional, <= 200 chars; required non-empty when type == 'bean')
+//   - flavorTags: list<string> (optional, <= 20 items)
+//   - roastLevel: number | null (optional, 1..5)
+//   - isTestData: bool (optional)
+//   - submittedBy: string (required, == request.auth.uid)
+//   - submittedAt: timestamp (required, == request.time)
+//   - status: string (required, == 'pending')
 //   - Read, update, delete denied to clients (managed by server firebase-admin).
 //
 // Collection: feedback/{feedbackId}
-//   - Create allowed when message is a non-empty string <= 2000 chars.
-//   - Read, update, delete denied to clients.
+// Fields:
+//   - message: string (required, 1..2000 chars)
+//   - timestamp: timestamp (required, == request.time)
+//   - userContext: string | null (optional, <= 320 chars)
+//   - Create requires authentication; read, update, delete denied to clients.
 // ===============================================================
 
 service cloud.firestore {
@@ -90,15 +105,56 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
+    function uidUnchanged(userId) {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == userId;
+    }
+
+    function uidNotModified() {
+      return !('uid' in resource.data) ||
+             !('uid' in request.resource.data) ||
+             request.resource.data.uid == resource.data.uid;
+    }
+
     function isValidOptionalNullableString(data, field, maxLen) {
       return !(field in data) ||
              data[field] == null ||
              (data[field] is string && data[field].size() <= maxLen);
     }
 
-    function optionalString(data, field, maxLen) {
-      return isValidOptionalNullableString(data, field, maxLen);
+    function isValidBeanImageUrl(data) {
+      return !('imageUrl' in data) ||
+             data.imageUrl == null ||
+             data.imageUrl == '' ||
+             (data.imageUrl is string &&
+              data.imageUrl.size() <= 2048 &&
+              data.imageUrl.matches('^https://firebasestorage\\.googleapis\\.com/.*'));
     }
+
+    function isValidUserSettings(data) {
+      return !('settings' in data) ||
+             (data.settings is map &&
+              data.settings.keys().hasOnly(['general']) &&
+              (!('general' in data.settings) ||
+               (data.settings.general is map &&
+                data.settings.general.keys().hasOnly(['machineName', 'activeBeanId', 'activeBeanOpenedDate']) &&
+                isValidOptionalNullableString(data.settings.general, 'machineName', 200) &&
+                isValidOptionalNullableString(data.settings.general, 'activeBeanId', 200) &&
+                isValidOptionalNullableString(data.settings.general, 'activeBeanOpenedDate', 100))));
+    }
+
+    function isValidUserPreferences(data) {
+      return !('preferences' in data) ||
+             (data.preferences is map &&
+              data.preferences.keys().hasOnly(['maintenanceFrequencies']) &&
+              (!('maintenanceFrequencies' in data.preferences) ||
+               (data.preferences.maintenanceFrequencies is map &&
+                data.preferences.maintenanceFrequencies.size() <= 20)));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
 
     function isValidUser(data, userId) {
       return data.keys().hasOnly([
@@ -111,13 +167,14 @@ service cloud.firestore {
                'pushToken',
                'pushTokens'
              ]) &&
-             (!('uid' in data) || data.uid == userId) &&
+             uidUnchanged(userId) &&
              isValidOptionalNullableString(data, 'email', 320) &&
              isValidOptionalNullableString(data, 'displayName', 200) &&
              isValidOptionalNullableString(data, 'pushToken', 4096) &&
              (!('pushTokens' in data) || (data.pushTokens is list && data.pushTokens.size() <= 50)) &&
-             (!('settings' in data) || data.settings is map) &&
-             (!('preferences' in data) || data.preferences is map);
+             (!('createdAt' in data) || data.createdAt == null || data.createdAt is timestamp || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+             isValidUserSettings(data) &&
+             isValidUserPreferences(data);
     }
 
     function isValidBean(data) {
@@ -150,8 +207,9 @@ service cloud.firestore {
              isValidOptionalNullableString(data, 'grindSetting', 200) &&
              isValidOptionalNullableString(data, 'beanDescription', 2000) &&
              isValidOptionalNullableString(data, 'openedDate', 100) &&
-             optionalString(data, 'roastDate', 64) &&
-             isValidOptionalNullableString(data, 'imageUrl', 2048) &&
+             isValidOptionalNullableString(data, 'roastDate', 64) &&
+             isValidBeanImageUrl(data) &&
+             (!('createdAt' in data) || data.createdAt == null || data.createdAt is timestamp || (data.createdAt is string && data.createdAt.size() <= 64)) &&
              (!('isTestData' in data) || data.isTestData is bool) &&
              (!('flavorTags' in data) || (data.flavorTags is list && data.flavorTags.size() <= 50)) &&
              (!('roastLevel' in data) || data.roastLevel == null || (data.roastLevel is number && data.roastLevel >= 1 && data.roastLevel <= 5)) &&
@@ -198,7 +256,8 @@ service cloud.firestore {
              isValidOptionalNullableString(data, 'grindSetting', 200) &&
              (!('dose' in data) || data.dose == null || (data.dose is number && data.dose > 0)) &&
              isValidOptionalNullableString(data, 'beanId', 200) &&
-             (!('yieldGrams' in data) || data.yieldGrams == null || (data.yieldGrams is number && data.yieldGrams > 0));
+             (!('yieldGrams' in data) || data.yieldGrams == null || (data.yieldGrams is number && data.yieldGrams > 0)) &&
+             (!('createdAt' in data) || data.createdAt == request.time);
     }
 
     function isValidPrivateRoasters(data) {
@@ -208,29 +267,42 @@ service cloud.firestore {
     }
 
     function isValidPendingVerification(data) {
-      return data.submittedBy == request.auth.uid &&
+      return data.keys().hasOnly([
+               'type',
+               'name',
+               'roasterName',
+               'beanName',
+               'flavorTags',
+               'roastLevel',
+               'isTestData',
+               'submittedBy',
+               'submittedAt',
+               'status'
+             ]) &&
+             data.type in ['roaster', 'bean'] &&
+             data.submittedBy == request.auth.uid &&
              data.status == 'pending' &&
-             isValidOptionalNullableString(data, 'type', 50) &&
+             data.submittedAt == request.time &&
              isValidOptionalNullableString(data, 'name', 200) &&
              isValidOptionalNullableString(data, 'roasterName', 200) &&
              isValidOptionalNullableString(data, 'beanName', 200) &&
-             (!('flavorTags' in data) || (data.flavorTags is list && data.flavorTags.size() <= 50));
+             ((data.type == 'roaster' && data.name is string && data.name.size() > 0 && data.name.size() <= 200) ||
+              (data.type == 'bean' &&
+               data.roasterName is string && data.roasterName.size() > 0 && data.roasterName.size() <= 200 &&
+               data.beanName is string && data.beanName.size() > 0 && data.beanName.size() <= 200)) &&
+             (!('roastLevel' in data) || data.roastLevel == null || (data.roastLevel is number && data.roastLevel >= 1 && data.roastLevel <= 5)) &&
+             (!('flavorTags' in data) || (data.flavorTags is list && data.flavorTags.size() <= 20)) &&
+             (!('isTestData' in data) || data.isTestData is bool);
     }
 
     function isValidFeedback(data) {
-      return data.message is string &&
+      return data.keys().hasOnly(['message', 'timestamp', 'userContext']) &&
+             data.keys().hasAll(['message', 'timestamp']) &&
+             data.message is string &&
              data.message.size() > 0 &&
              data.message.size() <= 2000 &&
+             data.timestamp == request.time &&
              isValidOptionalNullableString(data, 'userContext', 320);
-    }
-
-    // ===============================================================
-    // Collection Group Rules
-    // ===============================================================
-
-    // Community Spotlight queries collectionGroup(db, 'beans') for authenticated users.
-    match /{path=**}/beans/{beanId} {
-      allow read: if isAuthenticated();
     }
 
     // ===============================================================
@@ -239,17 +311,32 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read, delete: if isOwner(userId);
-      allow create, update: if isOwner(userId) && isValidUser(request.resource.data, userId);
+      allow create: if isOwner(userId) &&
+                       isValidUser(request.resource.data, userId) &&
+                       (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time);
+      allow update: if isOwner(userId) &&
+                       isValidUser(request.resource.data, userId) &&
+                       uidNotModified() &&
+                       (!('createdAt' in resource.data)
+                         ? (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time)
+                         : request.resource.data.createdAt == resource.data.createdAt);
 
       match /beans/{beanId} {
-        allow read: if isAuthenticated();
-        allow create, update: if isOwner(userId) && isValidBean(request.resource.data);
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidBean(request.resource.data) &&
+                         (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time);
+        allow update: if isOwner(userId) &&
+                         isValidBean(request.resource.data) &&
+                         (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
         allow delete: if isOwner(userId);
       }
 
       match /maintenance/{docId} {
         allow read, delete: if isOwner(userId);
-        allow create, update: if isOwner(userId) && isValidMaintenanceLog(request.resource.data);
+        allow create, update: if isOwner(userId) &&
+                                 docId == 'log' &&
+                                 isValidMaintenanceLog(request.resource.data);
       }
 
       match /lastShot/{docId} {
@@ -259,7 +346,9 @@ service cloud.firestore {
 
       match /roasters/{docId} {
         allow read, delete: if isOwner(userId);
-        allow create, update: if isOwner(userId) && isValidPrivateRoasters(request.resource.data);
+        allow create, update: if isOwner(userId) &&
+                                 docId == 'private' &&
+                                 isValidPrivateRoasters(request.resource.data);
       }
     }
 
@@ -291,7 +380,7 @@ service cloud.firestore {
     // ===============================================================
 
     match /feedback/{feedbackId} {
-      allow create: if isValidFeedback(request.resource.data);
+      allow create: if isAuthenticated() && isValidFeedback(request.resource.data);
       allow read, update, delete: if false;
     }
   }

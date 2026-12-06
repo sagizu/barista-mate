@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collectionGroup, query, orderBy, getDocs, limit } from "firebase/firestore";
-import { db, auth } from "@/firebase-config";
-import type { SavedBean } from "@/lib/types";
+import { collection, query, getDocs, limit } from "firebase/firestore";
+import { db } from "@/firebase-config";
+import type { RoastLevel, SavedBean } from "@/lib/types";
 import { communityCache } from "@/lib/community-cache";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,13 +42,11 @@ export function CommunitySpotlight({ onSelectBean }: CommunitySpotlightProps = {
 
       try {
         const beansQuery = query(
-          collectionGroup(db, 'beans'),
-          orderBy('createdAt', 'desc'),
-          limit(150)
+          collection(db, 'global_beans'),
+          limit(50)
         );
 
         const snapshot = await getDocs(beansQuery);
-        const currentUserId = auth.currentUser?.uid;
 
         const validBeans: (SavedBean & { userId: string })[] = [];
         const seenBeans = new Set<string>();
@@ -56,19 +54,29 @@ export function CommunitySpotlight({ onSelectBean }: CommunitySpotlightProps = {
         for (const doc of snapshot.docs) {
           if (validBeans.length >= 20) break;
 
-          const data = doc.data() as SavedBean;
-          const userId = doc.ref.parent.parent?.id || "";
+          const data = doc.data() as Partial<SavedBean>;
+          const roasterName = String(data.roasterName || '').trim();
+          const beanName = String(data.beanName || '').trim();
+          const parsedRoast = typeof data.roastLevel === 'number' ? data.roastLevel : Number(data.roastLevel);
 
-          if (userId === currentUserId) continue;
-          if (data.isTestData === true) continue;
+          if (!roasterName || !beanName) continue;
           if (!data.flavorTags || data.flavorTags.length === 0) continue;
-          if (!data.roastLevel) continue;
+          if (!parsedRoast || Number.isNaN(parsedRoast) || parsedRoast < 1 || parsedRoast > 5) continue;
 
-          const uniqueKey = `${data.roasterName}-${data.beanName}`.toLowerCase();
+          const uniqueKey = `${roasterName}-${beanName}`.toLowerCase();
           if (seenBeans.has(uniqueKey)) continue;
 
           seenBeans.add(uniqueKey);
-          validBeans.push({ ...data, id: doc.id, userId });
+          validBeans.push({
+            id: doc.id,
+            userId: '',
+            roasterName,
+            beanName,
+            grindSetting: data.grindSetting || '',
+            roastLevel: parsedRoast as RoastLevel,
+            flavorTags: data.flavorTags,
+            createdAt: data.createdAt || '',
+          });
         }
         communityCache.setBeans(validBeans);
         setAllValidBeans(validBeans);

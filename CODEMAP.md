@@ -27,9 +27,14 @@
 barista-mate/
 ├── app/                        # Next.js App Router root
 │   ├── api/                    # Backend API Route Handlers
-│   │   ├── cron/maintenance/  # Vercel cron handler for daily maintenance alerts
-│   │   └── test-push/          # Internal endpoint for debugging push notifications
+│   │   ├── catalog/sync/       # Authenticated catalog sync (CRON_SECRET for GET, registered Firebase ID token for POST)
+│   │   ├── cron/maintenance/   # Vercel cron handler for daily maintenance alerts
+│   │   └── test-push/          # Authenticated endpoint for testing push notifications
+│   ├── explore/                # Public Israeli specialty coffee catalog
 │   ├── privacy/                # Static privacy policy page
+│   ├── share/                  # Shared bean recipe import page
+│   ├── error.tsx               # App Router route-level error boundary
+│   ├── global-error.tsx        # App Router root-level error boundary
 │   ├── globals.css             # Global Tailwind directives & CSS variables
 │   ├── layout.tsx              # Root HTML layout (RTL, Heebo font, Auth/Error providers)
 │   └── page.tsx                # Dynamic landing page / authenticated Dashboard toggle
@@ -74,8 +79,11 @@ barista-mate/
 ├── roasteries.json             # Seed list of popular Israeli specialty coffee roasters
 ├── AGENTS.md                   # Always-on Antigravity AI workflow & project conventions
 ├── .agents/skills/barista-mate-workflow/SKILL.md  # Mandatory end-to-end project workflow skill
-├── firestore.rules             # Cloud Firestore security rules
-├── next.config.js              # Next.js configuration (e.g., allowedDevOrigins)
+├── firestore.rules             # Cloud Firestore security rules (owner-only beans, strict schema validation)
+├── storage.rules               # Firebase Storage security rules (owner-only <=1MB image uploads)
+├── firebase.json               # Firebase rules deployment configuration
+├── eslint.config.mjs           # ESLint v10 Flat Config (eslint-config-next/core-web-vitals)
+├── next.config.js              # Next.js configuration (allowedDevOrigins & security headers)
 ├── tailwind.config.ts          # Tailwind CSS theme configuration (custom coffee palette)
 ├── tsconfig.json               # TypeScript path mappings (@/* -> ./*)
 ├── vercel.json                 # Vercel deployment config (Cron job schedule)
@@ -162,9 +170,11 @@ barista-mate/
 | Configuration File | Scope & Critical Settings |
 | :--- | :--- |
 | `AGENTS.md` & `.agents/skills/barista-mate-workflow/SKILL.md` | **Mandatory AI agent rules & workflow**: Always-on project conventions (Hebrew UI, shadcn/ui, Firestore-only persistence, Spotlight layout, Vitest patterns) and end-to-end task workflow (plan, implement, docs, test/lint/build, push, Vercel verify). |
-| `next.config.js` | Configures `allowedDevOrigins` for local LAN testing over mobile devices (`192.168.31.35`). |
+| `next.config.js` | Configures `allowedDevOrigins` (env-overridable) and HTTP security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`). |
 | `tailwind.config.ts` | Theme definitions: custom colors (`terracotta`, `coffee`, `amber`), Hebrew font mapping (`var(--font-hebrew)`), RTL class support. |
-| `firestore.rules` | Security rules: `users/{userId}/{document=**}` restricted to authenticated user matching `userId`. Write-only access for `feedback/{feedbackId}`. |
+| `firestore.rules` | Security rules: `users/{userId}` and subcollections (`beans`, `maintenance/log`, `roasters/private`, `lastShot`) restricted to owner; authenticated-only `feedback` and `pending_verification` with strict `hasOnly` allowlists; read-only `global_roasters`/`global_beans`. |
+| `storage.rules` | Firebase Storage rules: `users/{userId}/beans/{fileName}` restricted to owner, `<= 1MB`, `image/*` content type. |
+| `eslint.config.mjs` | ESLint v10 Flat Config extending `eslint-config-next/core-web-vitals` for `npm run lint`. |
 | `vercel.json` | Schedules `/api/cron/maintenance` daily at 09:00 UTC via Vercel Cron. |
 | `vitest.config.ts` | Vitest configuration: JSDOM environment, setup file `jest.setup.js`, `@/*` alias resolution. |
 | `jest.setup.js` | Test initialization: In-memory Firestore mocks (`onSnapshot`, `addBean`, `getPrivateRoasters`), ResizeObserver and scrollIntoView stubs. |

@@ -214,6 +214,7 @@ export function BeanLibrary({ sharedBeans, sharedGeneralSettings }: BeanLibraryP
       setFilteredBeans(beansFromDb); // Initially, filtered beans are all beans
       setLoading(false);
     }, (error) => {
+      setLoading(false);
       if (error.code === 'permission-denied') return;
       console.error("BeanLibrary error:", error);
     });
