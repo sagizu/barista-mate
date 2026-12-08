@@ -5,6 +5,7 @@ import AuthWrapper from "@/components/auth-wrapper";
 import { AuthProvider } from "@/lib/auth-context";
 import ErrorBoundary from "@/components/error-boundary";
 import { NetworkStatusIndicator } from "@/components/network-status-indicator";
+import { Toaster } from "@/components/ui/toaster";
 
 const heebo = Heebo({
   subsets: ["hebrew", "latin"],
@@ -43,6 +44,14 @@ export const metadata: Metadata = {
     shortcut: '/icon.svg',
     apple: '/icon-192.png',
   },
+  alternates: {
+    canonical: '/',
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Barista Mate',
+  },
   manifest: '/manifest.json',
 };
 
@@ -62,6 +71,7 @@ export default function RootLayout({
     <html lang="he" dir="rtl">
       <body className={`${heebo.variable} font-hebrew min-h-screen text-[#EAE0D5] bg-[#0f0a08]`}>
         <NetworkStatusIndicator />
+        <Toaster />
         <ErrorBoundary>
           <AuthProvider>
             <AuthWrapper>{children}</AuthWrapper>

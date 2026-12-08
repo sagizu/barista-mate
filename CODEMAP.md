@@ -33,7 +33,7 @@ barista-mate/
 │   │   └── test-push/          # Authenticated endpoint for testing push notifications
 │   ├── explore/                # Public Israeli specialty coffee catalog
 │   ├── privacy/                # Static privacy policy page
-│   ├── share/                  # Shared bean recipe import page
+│   ├── share/                  # Shared bean recipe import page (dynamic generateMetadata for WhatsApp OG + guest import)
 │   ├── error.tsx               # App Router route-level error boundary
 │   ├── global-error.tsx        # App Router root-level error boundary
 │   ├── globals.css             # Global Tailwind directives & CSS variables
@@ -70,6 +70,7 @@ barista-mate/
 │   ├── firebase-admin.ts       # Server-side Firebase Admin initialization (Firestore & Messaging)
 │   ├── firestore.ts            # Client Firestore operations (beans, roasters, settings, feedback)
 │   ├── storage.ts              # Client image compression & upload to Firebase Storage
+│   ├── toast.ts                # Lightweight event-based Toast dispatcher for unified Hebrew UI feedback
 │   ├── types.ts                # TypeScript domain models (SavedBean, DialInRecord, MaintenanceDates)
 │   ├── user-service.ts         # User doc creation & cascading user data deletion
 │   └── utils.ts                # Tailwind clsx + twMerge helper (cn)

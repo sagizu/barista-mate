@@ -6,6 +6,8 @@ import { Coffee, Store, Award, Share2, Image as ImageIcon, Sparkles } from "luci
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { generatePassportShareImage, shareImageOrDownload } from "@/lib/share-card";
+import { trackEvent } from "@/lib/analytics";
+import { showToast } from "@/lib/toast";
 
 interface CoffeePassportProps {
   userBeans?: SavedBean[];
@@ -60,6 +62,7 @@ export function CoffeePassport({ userBeans = [], userName }: CoffeePassportProps
   }, [totalBeans, uniqueRoasters]);
 
   const handleShare = async () => {
+    trackEvent('share_clicked', { source: 'coffee_passport_text' });
     const profileLine = tasteProfile ? `\nסגנון הקפה שלי: ${tasteProfile}` : '';
     const text = `מדד הקפאין שלי ב-Barista Mate ☕\n\n${totalBeans} סוגי פולים באוסף\n${uniqueRoasters} בתי קלייה${profileLine}\n\nבואו לבדוק מה סגנון הקפה שלכם:\nhttps://barista-mate.vercel.app/`;
     
@@ -75,23 +78,27 @@ export function CoffeePassport({ userBeans = [], userName }: CoffeePassportProps
     } else if (navigator.clipboard) {
       try {
         await navigator.clipboard.writeText(text);
-        alert("הטקסט הועתק ללוח!");
+        showToast("הטקסט הועתק ללוח!", "success");
       } catch (err) {
         console.error('Failed to copy text: ', err);
+        showToast("שגיאה בהעתקת הטקסט.", "error");
       }
     } else {
-       // Fallback for when testing over insecure HTTP (e.g. 192.168.x.x)
-       alert("השיתוף וההעתקה זמינים רק בחיבור מאובטח (HTTPS) או דרך הדפדפן שלך.");
+      showToast("השיתוף וההעתקה זמינים רק בחיבור מאובטח (HTTPS).", "info");
     }
   };
 
   const handleShareImage = async () => {
+    trackEvent('share_clicked', { source: 'coffee_passport_card' });
     try {
       const file = await generatePassportShareImage({ userName, totalBeans, uniqueRoasters });
       const text = `מדד הקפאין שלי ב-Barista Mate ☕ (${totalBeans} פולים, ${uniqueRoasters} בתי קלייה)`;
       await shareImageOrDownload(file, text, 'מדד הקפאין שלי', 'https://barista-mate.vercel.app/');
-    } catch (error) {
-      console.error("Error sharing passport image:", error);
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') {
+        console.error("Error sharing passport image:", error);
+        showToast("לא ניתן לייצר את תמונת השיתוף כרגע.", "error");
+      }
     }
   };
 

@@ -103,6 +103,31 @@ export function ExploreClient({ roasters, beans }: ExploreClientProps) {
           </div>
         )}
 
+        {filteredBeans.length === 0 ? (
+          <Card className="bg-[#1F1712] border-[#3E2C22] text-center py-12 px-6">
+            <CardContent className="space-y-4">
+              <Coffee className="h-10 w-10 text-[#C67C4E] mx-auto" />
+              <h2 className="text-lg font-semibold text-[#E6D2B5]">לא נמצאו פולים תואמים</h2>
+              <p className="text-sm text-[#EAE0D5]/70">
+                {search || selectedRoaster
+                  ? 'נסה לנקות את החיפוש או לבחור בית קלייה אחר.'
+                  : 'מאגר הפולים מתעדכן ברגעים אלו. נסה שוב בעוד רגע.'}
+              </p>
+              {(search || selectedRoaster) && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSearch('');
+                    setSelectedRoaster(null);
+                  }}
+                  className="border-[#C67C4E]/40 text-[#E6D2B5] hover:bg-[#C67C4E]/15"
+                >
+                  נקה סינון
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredBeans.map((bean) => {
             const sharePath = buildBeanShareUrl({
@@ -156,6 +181,7 @@ export function ExploreClient({ roasters, beans }: ExploreClientProps) {
             );
           })}
         </div>
+        )}
       </div>
     </div>
   );

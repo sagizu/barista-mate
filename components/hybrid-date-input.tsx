@@ -58,6 +58,12 @@ export function HybridDateInput({
         readOnly
         value={displayValue}
         placeholder={placeholder}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleWrapperClick();
+          }
+        }}
         className={cn(
           'text-lg p-4 w-full block text-right disabled:opacity-70',
           className

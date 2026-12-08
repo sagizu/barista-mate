@@ -38,10 +38,10 @@ import type { SavedBean, GeneralSettings } from "@/lib/types";
 import { auth } from "@/firebase-config";
 import { deleteUserData } from '@/lib/user-service';
 import { FeedbackForm } from "./feedback-form";
-import { FeatureAnnouncement } from "./feature-announcement";
 import { PwaInstallBanner } from "./pwa-install-banner";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { CoffeePassport } from "./coffee-passport";
+import { showToast } from "@/lib/toast";
 
 function FeedbackTriggerButton({
   feedbackSent,
@@ -249,16 +249,21 @@ export default function Dashboard() {
   
   const saveSettings = async () => {
     if (!settingsInput) return;
-  
+
     const finalFrequencies = Object.fromEntries(
       Object.entries(maintenanceFrequencies).filter(([, value]) => value !== '').map(([key, value]) => [key, Number(value)])
     );
-    
-    await updateGeneralSettings(settingsInput);
-    await updateMaintenanceFrequencies(finalFrequencies);
-    
-    setSettingsOpen(false);
-    setSettingsInput(null);
+
+    try {
+      await updateGeneralSettings(settingsInput);
+      await updateMaintenanceFrequencies(finalFrequencies);
+      setSettingsOpen(false);
+      setSettingsInput(null);
+      showToast("ההגדרות נשמרו בהצלחה", "success");
+    } catch (err) {
+      console.error("Failed to save settings:", err);
+      showToast("שגיאה בשמירת ההגדרות. נסה שוב.", "error");
+    }
   };
   
   const handleSignOut = async () => {
@@ -376,8 +381,6 @@ return (
             </div>            
           </div>
         </header>
-
-        <FeatureAnnouncement />
 
       <Dialog open={passportOpen} onOpenChange={setPassportOpen}>
         <DialogContent className="bg-[#1F1712] border-[#3E2C22]">

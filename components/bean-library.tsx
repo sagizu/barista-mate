@@ -28,6 +28,7 @@ import { collection, onSnapshot, query, orderBy, doc } from "firebase/firestore"
 import { db, auth } from "@/firebase-config";
 import { deleteBean, updateGeneralSettings, updateBean } from "@/lib/firestore";
 import { trackEvent } from "@/lib/analytics";
+import { showToast } from "@/lib/toast";
 import { format, parseISO, differenceInDays } from "date-fns";
 import type { SavedBean, GeneralSettings } from "@/lib/types";
 import { AddBeanDialog } from "@/components/add-bean-dialog";
@@ -298,16 +299,18 @@ export function BeanLibrary({
     } else if (navigator.clipboard) {
       try {
         await navigator.clipboard.writeText(shareText);
-        alert("הטקסט והקישור הועתקו ללוח!");
+        showToast("הטקסט והקישור הועתקו ללוח!", "success");
       } catch (err) {
         console.error('Failed to copy text: ', err);
+        showToast("שגיאה בהעתקה ללוח.", "error");
       }
     } else {
-      alert("השיתוף וההעתקה זמינים רק בחיבור מאובטח (HTTPS) או דרך הדפדפן שלך.");
+      showToast("השיתוף וההעתקה זמינים רק בחיבור מאובטח (HTTPS).", "info");
     }
   };
 
   const handleShareCardImage = async (bean: SavedBean) => {
+    trackEvent('share_clicked', { source: 'bean_library_card' });
     try {
       const shareUrl = buildBeanShareUrl(bean);
       const file = await generateBeanShareImage(bean);

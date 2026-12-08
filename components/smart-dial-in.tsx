@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { calculateSmartDialIn, type DialInResult, type DrinkType, type TasteFeedback } from "@/lib/dial-in";
 import { saveLastShot, updateBean, getRecentShots } from "@/lib/firestore";
 import { trackEvent } from "@/lib/analytics";
+import { showToast } from "@/lib/toast";
 import { buildBeanShareUrl } from "@/lib/share-card";
 import { signInWithGoogle } from "@/lib/auth";
 import { db, auth } from "@/firebase-config";
@@ -239,7 +240,7 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
       }
     } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
       await navigator.clipboard.writeText(text);
-      alert('המתכון הועתק ללוח!');
+      showToast('המתכון הועתק ללוח!', 'success');
     }
   };
 
@@ -339,12 +340,17 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
             </p>
           )}
           
-          <div className="text-center space-y-4">
+          <div className="text-center space-y-3">
             <Button onClick={handleTimerToggle} disabled={!isReady} size="lg" className="h-24 w-24 rounded-full flex-col gap-1 shadow-lg">
               {isTimerRunning ? <Square className="h-8 w-8" /> : <Timer className="h-8 w-8" />}
               <span>{isTimerRunning ? 'עצור' : 'התחל'}</span>
             </Button>
-            <p className="text-5xl font-mono font-bold text-center text-white">{timer.toFixed(1)}s</p>
+            {!isReady && (
+              <p className="text-xs text-[#EAE0D5]/70">
+                בחר סוג משקה ודרגת קלייה כדי להפעיל את הטיימר
+              </p>
+            )}
+            <p className="text-5xl font-mono tabular-nums font-bold text-center text-white">{timer.toFixed(1)}s</p>
           </div>
 
           {result && (
@@ -370,13 +376,14 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
                       key={key}
                       type="button"
                       size="sm"
+                      aria-pressed={tasteFeedback === key}
                       variant={tasteFeedback === key ? "default" : "outline"}
                       onClick={() => {
                         setTasteFeedback(key);
                         handleCalculate(result.actualTime, key);
                       }}
                       className={cn(
-                        "h-7 px-2.5 text-xs",
+                        "h-8 px-3 text-xs",
                         tasteFeedback === key
                           ? "bg-[#C67C4E] text-white"
                           : "border-[#3E2C22] bg-[#1F1712]/70 text-[#EAE0D5] hover:bg-[#2a1d18]"
@@ -392,14 +399,15 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
                   <Input
                     value={grindInput}
                     onChange={(e) => setGrindInput(e.target.value)}
+                    aria-label="דרגת טחינה חדשה לפול הפעיל"
                     placeholder="דרגת טחינה חדשה..."
-                    className="h-8 max-w-[160px] text-xs bg-[#1F1712] border-[#C67C4E]/40 text-[#EAE0D5]"
+                    className="h-9 max-w-[160px] text-xs bg-[#1F1712] border-[#C67C4E]/40 text-[#EAE0D5]"
                   />
                   <Button
                     type="button"
                     size="sm"
                     onClick={handleUpdateActiveBeanGrind}
-                    className="h-8 bg-[#C67C4E] text-white hover:bg-[#C67C4E]/90 text-xs"
+                    className="h-9 bg-[#C67C4E] text-white hover:bg-[#C67C4E]/90 text-xs"
                   >
                     {grindSaved ? (
                       <>

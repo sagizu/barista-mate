@@ -9,6 +9,7 @@ import { signInWithGoogle, signInAsGuest } from '@/lib/auth';
 import { trackEvent } from '@/lib/analytics';
 import { SmartDialIn } from '@/components/smart-dial-in';
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 
 const LandingPage = () => {
   const [communityStats, setCommunityStats] = useState<{ roasters: number; beans: number } | null>(null);
@@ -160,12 +161,12 @@ const LandingPage = () => {
       {/* Footer */}
       <footer className="w-full py-6 border-t border-[#3E2C22]/60">
         <div className="container mx-auto px-4 md:px-6 flex items-center justify-center gap-6">
-          <a href="/explore" className="text-sm text-[#C67C4E] hover:underline">
+          <Link href="/explore" className="text-sm text-[#C67C4E] hover:underline">
             מאגר בתי קלייה ופולים
-          </a>
-          <a href="/privacy" className="text-sm text-[#EAE0D5]/60 hover:text-[#C67C4E] hover:underline">
+          </Link>
+          <Link href="/privacy" className="text-sm text-[#EAE0D5]/60 hover:text-[#C67C4E] hover:underline">
             מדיניות פרטיות
-          </a>
+          </Link>
         </div>
       </footer>
     </div>

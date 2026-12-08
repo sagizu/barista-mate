@@ -1,17 +1,40 @@
 {
+  "id": "/",
   "name": "Barista Mate",
   "short_name": "Barista Mate",
-  "description": "The ultimate tool for home baristas",
+  "description": "העוזר האישי לבריסטה הביתי — כיול אספרסו חכם, ספריית פולים ותחזוקת מכונה",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0f0a08",
   "theme_color": "#0f0a08",
   "dir": "rtl",
   "lang": "he",
+  "categories": ["food", "lifestyle", "utilities"],
+  "shortcuts": [
+    {
+      "name": "כיול אספרסו חכם",
+      "short_name": "כיול",
+      "url": "/?tab=dial-in",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "יומן תחזוקת מכונה",
+      "short_name": "תחזוקה",
+      "url": "/?tab=maintenance",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
   "icons": [
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
