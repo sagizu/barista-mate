@@ -55,6 +55,8 @@ export async function generatePassportShareImage(params: {
   userName?: string | null;
   totalBeans: number;
   uniqueRoasters: number;
+  tasteProfile?: string | null;
+  badges?: string[];
 }): Promise<File | null> {
   if (typeof document === 'undefined') return null;
 
@@ -122,14 +124,26 @@ export async function generatePassportShareImage(params: {
     ctx.fillText(stat.label, x + cardW / 2, cardY + 230);
   });
 
+  // Taste profile & badges
+  if (params.tasteProfile) {
+    ctx.fillStyle = '#E6D2B5';
+    ctx.font = '600 30px sans-serif';
+    ctx.fillText(`סגנון הקפה שלי: ${params.tasteProfile}`, width / 2, 770, width - 120);
+  }
+  if (params.badges && params.badges.length > 0) {
+    ctx.fillStyle = '#C67C4E';
+    ctx.font = '600 26px sans-serif';
+    ctx.fillText(params.badges.map((b) => `★ ${b}`).join('   '), width / 2, 820, width - 120);
+  }
+
   // Footer CTA
   ctx.fillStyle = 'rgba(234, 224, 213, 0.65)';
   ctx.font = '500 28px sans-serif';
-  ctx.fillText('בואו לנהל את אוסף הקפה והכיול שלכם', width / 2, 870);
+  ctx.fillText('בואו לנהל את אוסף הקפה והכיול שלכם', width / 2, 910);
 
   ctx.fillStyle = '#C67C4E';
   ctx.font = 'bold 30px sans-serif';
-  ctx.fillText('barista-mate.vercel.app', width / 2, 925);
+  ctx.fillText('barista-mate.vercel.app', width / 2, 965);
 
   return canvasToPngFile(canvas, 'barista-mate-passport.png');
 }

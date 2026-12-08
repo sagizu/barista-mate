@@ -267,14 +267,26 @@ export const submitFeedback = async (message: string) => {
     }
 };
 
+const GLOBAL_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+let globalRoastersCache: { data: { id: string; name: string }[]; fetchedAt: number } | null = null;
+const globalBeansCache = new Map<
+  string,
+  { data: { id: string; roasterName: string; beanName: string; roastLevel?: number; flavorTags?: string[] }[]; fetchedAt: number }
+>();
+
 export const getGlobalRoasters = async (): Promise<{id: string, name: string}[]> => {
+    if (globalRoastersCache && Date.now() - globalRoastersCache.fetchedAt < GLOBAL_CACHE_TTL_MS) {
+        return globalRoastersCache.data;
+    }
     try {
         const globalRoastersRef = collection(db, "global_roasters");
         const querySnapshot = await getDocs(globalRoastersRef);
-        return querySnapshot.docs.map(doc => ({
+        const data = querySnapshot.docs.map(doc => ({
             id: doc.id,
             name: String(doc.data().name || '').trim()
         })).filter(r => Boolean(r.name));
+        globalRoastersCache = { data, fetchedAt: Date.now() };
+        return data;
     } catch (error: any) {
         if (error.code === 'permission-denied') return [];
         handleError(error, 'getGlobalRoasters');
@@ -283,11 +295,16 @@ export const getGlobalRoasters = async (): Promise<{id: string, name: string}[]>
 };
 
 export const getGlobalBeans = async (roasterName: string): Promise<{id: string, roasterName: string, beanName: string, roastLevel?: number, flavorTags?: string[]}[]> => {
+    const cacheKey = roasterName.trim().toLowerCase();
+    const cached = globalBeansCache.get(cacheKey);
+    if (cached && Date.now() - cached.fetchedAt < GLOBAL_CACHE_TTL_MS) {
+        return cached.data;
+    }
     try {
         const globalBeansRef = collection(db, "global_beans");
         const q = query(globalBeansRef, where("roasterName", "==", roasterName.trim()));
         const querySnapshot = await getDocs(q);
-        return querySnapshot.docs.map(doc => {
+        const data = querySnapshot.docs.map(doc => {
             const rawRoast = doc.data().roastLevel;
             const parsedRoast = rawRoast !== undefined && rawRoast !== null ? Number(rawRoast) : undefined;
             return {
@@ -298,6 +315,8 @@ export const getGlobalBeans = async (roasterName: string): Promise<{id: string, 
                 flavorTags: doc.data().flavorTags,
             };
         });
+        globalBeansCache.set(cacheKey, { data, fetchedAt: Date.now() });
+        return data;
     } catch (error: any) {
         if (error.code === 'permission-denied') return [];
         handleError(error, 'getGlobalBeans');
@@ -306,6 +325,12 @@ export const getGlobalBeans = async (roasterName: string): Promise<{id: string, 
 };
 
 export const submitForVerification = async (type: 'roaster' | 'bean', data: any) => {
+    // Invalidate client global caches when submitting a new catalog entry
+    if (type === 'roaster') {
+        globalRoastersCache = null;
+    } else if (data?.roasterName) {
+        globalBeansCache.delete(String(data.roasterName).trim().toLowerCase());
+    }
     try {
         const user = auth.currentUser;
         if (!user) return; // Silent return if disconnected

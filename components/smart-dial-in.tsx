@@ -61,6 +61,7 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
     const [grindSaved, setGrindSaved] = useState(false);
     const [doseGrams, setDoseGrams] = useState<string>(activeBean?.dose ? String(activeBean.dose) : "");
     const [yieldGrams, setYieldGrams] = useState<string>("");
+    const [manualTimeInput, setManualTimeInput] = useState<string>("");
     const [tasteFeedback, setTasteFeedback] = useState<TasteFeedback | null>(null);
     const [recentShots, setRecentShots] = useState<DialInRecord[]>([]);
 
@@ -192,9 +193,11 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
       await signInWithGoogle();
       return;
     }
-    let beanData: Partial<SavedBean> = {
+    const parsedDoseVal = doseGrams ? parseFloat(doseGrams) : undefined;
+    const beanData: Partial<SavedBean> = {
       roastLevel: roastLevel as RoastLevel,
       grindSetting: grindInput.trim() || undefined,
+      ...(parsedDoseVal && parsedDoseVal > 0 ? { dose: parsedDoseVal } : {}),
     };
     setBeanForDialog(beanData);
     setAddBeanOpen(true);
@@ -203,11 +206,17 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
   const handleUpdateActiveBeanGrind = async () => {
     if (!activeBean?.id) return;
     try {
-      await updateBean(activeBean.id, { grindSetting: grindInput.trim() || null });
+      const parsedDoseVal = doseGrams ? parseFloat(doseGrams) : undefined;
+      await updateBean(activeBean.id, {
+        grindSetting: grindInput.trim() || null,
+        ...(parsedDoseVal && parsedDoseVal > 0 ? { dose: parsedDoseVal } : {}),
+      });
       setGrindSaved(true);
+      showToast("הטחינה עודכנה לפול הפעיל", "success");
       setTimeout(() => setGrindSaved(false), 2500);
     } catch (err) {
       console.error("Failed to update active bean grind:", err);
+      showToast("שגיאה בעדכון הפול הפעיל", "error");
     }
   };
 
@@ -351,6 +360,36 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
               </p>
             )}
             <p className="text-5xl font-mono tabular-nums font-bold text-center text-white">{timer.toFixed(1)}s</p>
+            <div className="flex items-center justify-center gap-2 max-w-xs mx-auto pt-1">
+              <Input
+                type="number"
+                step="0.1"
+                min="1"
+                max="120"
+                aria-label="הזנת זמן חליטה ידנית בשניות"
+                placeholder="או הזן זמן ידנית (שניות)"
+                value={manualTimeInput}
+                onChange={(e) => setManualTimeInput(e.target.value)}
+                disabled={!isReady || isTimerRunning}
+                className="h-9 text-xs bg-[#1F1712] border-[#3E2C22] text-center"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!isReady || isTimerRunning || !manualTimeInput || parseFloat(manualTimeInput) <= 0}
+                onClick={() => {
+                  const parsed = parseFloat(manualTimeInput);
+                  if (!Number.isNaN(parsed) && parsed > 0) {
+                    setTimer(parsed);
+                    handleCalculate(parsed);
+                  }
+                }}
+                className="h-9 border-[#C67C4E]/40 text-[#E6D2B5] hover:bg-[#C67C4E]/15 shrink-0"
+              >
+                חשב
+              </Button>
+            </div>
           </div>
 
           {result && (
@@ -459,6 +498,7 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
                     {translateDrinkType(shot.drinkType)} · {Number(shot.time).toFixed(1)}s
                     {shot.grindSetting ? ` · טחינה ${shot.grindSetting}` : ''}
                     {shot.dose && shot.yieldGrams ? ` · ${shot.dose}g→${shot.yieldGrams}g` : ''}
+                    {shot.tasteFeedback === 'balanced' ? ' · מאוזן ✨' : shot.tasteFeedback === 'sour' ? ' · חמוץ' : shot.tasteFeedback === 'bitter' ? ' · מר' : shot.tasteFeedback === 'channeling' ? " · צ'אנלינג" : ''}
                   </span>
                 ))}
               </div>

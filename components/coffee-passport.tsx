@@ -22,19 +22,24 @@ export function CoffeePassport({ userBeans = [], userName }: CoffeePassportProps
     if (userBeans.length === 0) return null;
     const flavorCounts: Record<string, number> = {};
     let roastSum = 0;
-    let roastCount = 0;
+    let roastWeightSum = 0;
 
-    userBeans.forEach((b) => {
+    // Weight higher-rated beans more heavily, and skip poorly rated beans (<= 2.5) when other beans exist
+    const positiveBeans = userBeans.filter((b) => b.rating == null || b.rating > 2.5);
+    const sourceBeans = positiveBeans.length > 0 ? positiveBeans : userBeans;
+
+    sourceBeans.forEach((b) => {
+      const weight = b.rating && b.rating >= 4 ? 2 : 1;
       if (b.roastLevel) {
-        roastSum += b.roastLevel;
-        roastCount++;
+        roastSum += b.roastLevel * weight;
+        roastWeightSum += weight;
       }
       b.flavorTags?.forEach((t) => {
-        flavorCounts[t] = (flavorCounts[t] || 0) + 1;
+        flavorCounts[t] = (flavorCounts[t] || 0) + weight;
       });
     });
 
-    const avgRoast = roastCount > 0 ? Math.round(roastSum / roastCount) : null;
+    const avgRoast = roastWeightSum > 0 ? Math.round(roastSum / roastWeightSum) : null;
     const roastLabel =
       avgRoast === null
         ? null
@@ -91,7 +96,13 @@ export function CoffeePassport({ userBeans = [], userName }: CoffeePassportProps
   const handleShareImage = async () => {
     trackEvent('share_clicked', { source: 'coffee_passport_card' });
     try {
-      const file = await generatePassportShareImage({ userName, totalBeans, uniqueRoasters });
+      const file = await generatePassportShareImage({
+        userName,
+        totalBeans,
+        uniqueRoasters,
+        tasteProfile,
+        badges: unlockedBadges,
+      });
       const text = `מדד הקפאין שלי ב-Barista Mate ☕ (${totalBeans} פולים, ${uniqueRoasters} בתי קלייה)`;
       await shareImageOrDownload(file, text, 'מדד הקפאין שלי', 'https://barista-mate.vercel.app/');
     } catch (error: any) {

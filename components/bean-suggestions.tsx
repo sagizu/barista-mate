@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { collection, query, where, getDocs, limit } from "firebase/firestore";
 import { db } from "@/firebase-config";
 import type { SavedBean } from "@/lib/types";
@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sparkles, PlusCircle } from "lucide-react";
 import { RoastRatingInput } from "./roast-rating-input";
+
+const SUGGESTIONS_CACHE_TTL_MS = 5 * 60 * 1000;
+const suggestionsCache = new Map<string, { data: any[]; fetchedAt: number }>();
 
 interface BeanSuggestionsProps {
   userBeans: SavedBean[];
@@ -19,45 +22,55 @@ export function BeanSuggestions({ userBeans, onSelectBean }: BeanSuggestionsProp
   const [suggestions, setSuggestions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const tasteSummary = useMemo(() => {
+    const flavorCounts: Record<string, number> = {};
+    let totalRoast = 0;
+    let roastWeightSum = 0;
+    const userBeanKeys = new Set<string>();
+
+    const positiveBeans = userBeans.filter((b) => b.rating == null || b.rating > 2.5);
+    const sourceBeans = positiveBeans.length > 0 ? positiveBeans : userBeans;
+
+    userBeans.forEach((bean) => {
+      if (bean.roasterName && bean.beanName) {
+        userBeanKeys.add(`${bean.roasterName}-${bean.beanName}`.toLowerCase());
+      }
+    });
+
+    sourceBeans.forEach((bean) => {
+      const weight = bean.rating && bean.rating >= 4 ? 2 : 1;
+      if (bean.flavorTags) {
+        bean.flavorTags.forEach((tag) => {
+          flavorCounts[tag] = (flavorCounts[tag] || 0) + weight;
+        });
+      }
+      if (bean.roastLevel) {
+        totalRoast += bean.roastLevel * weight;
+        roastWeightSum += weight;
+      }
+    });
+
+    const avgRoast = roastWeightSum > 0 ? Math.round(totalRoast / roastWeightSum) : 3;
+    const sortedFlavors = Object.entries(flavorCounts)
+      .sort((a, b) => b[1] - a[1])
+      .map((entry) => entry[0])
+      .slice(0, 10);
+
+    const signature = `${avgRoast}|${sortedFlavors.join(",")}|${userBeanKeys.size}`;
+    return { flavorCounts, avgRoast, sortedFlavors, userBeanKeys, signature };
+  }, [userBeans]);
+
   useEffect(() => {
     async function fetchSuggestions() {
-      if (!userBeans || userBeans.length === 0) {
+      if (!userBeans || userBeans.length === 0 || tasteSummary.sortedFlavors.length === 0) {
+        setSuggestions([]);
         setLoading(false);
         return;
       }
 
-      // 1. Analyze user beans
-      const flavorCounts: Record<string, number> = {};
-      let totalRoast = 0;
-      let roastCount = 0;
-      
-      const userBeanKeys = new Set<string>();
-
-      userBeans.forEach(bean => {
-        if (bean.roasterName && bean.beanName) {
-            userBeanKeys.add(`${bean.roasterName}-${bean.beanName}`.toLowerCase());
-        }
-        
-        if (bean.flavorTags) {
-          bean.flavorTags.forEach(tag => {
-            flavorCounts[tag] = (flavorCounts[tag] || 0) + 1;
-          });
-        }
-        if (bean.roastLevel) {
-          totalRoast += bean.roastLevel;
-          roastCount++;
-        }
-      });
-
-      const avgRoast = roastCount > 0 ? Math.round(totalRoast / roastCount) : 3;
-      
-      // Get top flavors (max 10 for array-contains-any limit in Firestore)
-      const sortedFlavors = Object.entries(flavorCounts)
-        .sort((a, b) => b[1] - a[1])
-        .map(entry => entry[0])
-        .slice(0, 10);
-
-      if (sortedFlavors.length === 0) {
+      const cached = suggestionsCache.get(tasteSummary.signature);
+      if (cached && Date.now() - cached.fetchedAt < SUGGESTIONS_CACHE_TTL_MS) {
+        setSuggestions(cached.data);
         setLoading(false);
         return;
       }
@@ -66,58 +79,65 @@ export function BeanSuggestions({ userBeans, onSelectBean }: BeanSuggestionsProp
         const globalBeansRef = collection(db, "global_beans");
         const q = query(
           globalBeansRef,
-          where("flavorTags", "array-contains-any", sortedFlavors),
-          limit(50) // fetch a solid chunk to score client-side
+          where("flavorTags", "array-contains-any", tasteSummary.sortedFlavors),
+          limit(50)
         );
 
         const snapshot = await getDocs(q);
         const candidates: any[] = [];
 
-        snapshot.forEach(doc => {
+        snapshot.forEach((doc) => {
           const data = doc.data();
           const uniqueKey = `${data.roasterName}-${data.beanName}`.toLowerCase();
-          
-          // Skip if user already has it in their personal library
-          if (userBeanKeys.has(uniqueKey)) return;
+
+          if (tasteSummary.userBeanKeys.has(uniqueKey)) return;
 
           let score = 0;
-          
-          // +2 points for each exact matching flavor from user's top flavors
-          if (data.flavorTags) {
-              data.flavorTags.forEach((tag: string) => {
-                if (sortedFlavors.includes(tag)) {
-                  score += 2;
-                }
-              });
+          const matchedFlavors: string[] = [];
+
+          if (Array.isArray(data.flavorTags)) {
+            data.flavorTags.forEach((tag: string) => {
+              const weight = tasteSummary.flavorCounts[tag];
+              if (weight) {
+                score += 2 * Math.min(weight, 3);
+                matchedFlavors.push(tag);
+              }
+            });
           }
 
-          // +1 point for exact roast match, +0.5 for a close match
           if (data.roastLevel) {
-              if (data.roastLevel === avgRoast) score += 1;
-              else if (Math.abs(data.roastLevel - avgRoast) === 1) score += 0.5;
+            const roastDiff = Math.abs(Number(data.roastLevel) - tasteSummary.avgRoast);
+            if (roastDiff === 0) score += 2;
+            else if (roastDiff === 1) score += 0.5;
+            else if (roastDiff >= 2) score -= 1;
           }
 
-          candidates.push({ id: doc.id, ...data, score });
+          const reason =
+            matchedFlavors.length > 0
+              ? `תואם לאהבתך ל${matchedFlavors.slice(0, 2).join(" ו")}`
+              : "תואם לדרגת הקלייה המועדפת עליך";
+
+          candidates.push({ id: doc.id, ...data, score, reason });
         });
 
-        // Sort by score descending and take the absolute top 3 matches
         candidates.sort((a, b) => b.score - a.score);
-        
-        // Remove duplicate candidate suggestions (same roaster + bean name) globally
+
         const uniqueCandidates: any[] = [];
         const seenNames = new Set<string>();
         for (const c of candidates) {
-            const key = `${c.roasterName}-${c.beanName}`.toLowerCase();
-            if (!seenNames.has(key)) {
-                seenNames.add(key);
-                uniqueCandidates.push(c);
-            }
+          const key = `${c.roasterName}-${c.beanName}`.toLowerCase();
+          if (!seenNames.has(key)) {
+            seenNames.add(key);
+            uniqueCandidates.push(c);
+          }
         }
 
-        setSuggestions(uniqueCandidates.slice(0, 3));
+        const top3 = uniqueCandidates.slice(0, 3);
+        suggestionsCache.set(tasteSummary.signature, { data: top3, fetchedAt: Date.now() });
+        setSuggestions(top3);
       } catch (error: any) {
-        if (error?.code !== 'permission-denied') {
-            console.error("Error fetching bean suggestions:", error);
+        if (error?.code !== "permission-denied") {
+          console.error("Error fetching bean suggestions:", error);
         }
       } finally {
         setLoading(false);
@@ -125,7 +145,7 @@ export function BeanSuggestions({ userBeans, onSelectBean }: BeanSuggestionsProp
     }
 
     fetchSuggestions();
-  }, [userBeans]);
+  }, [tasteSummary, userBeans]);
 
   if (loading) {
     return (
@@ -158,6 +178,9 @@ export function BeanSuggestions({ userBeans, onSelectBean }: BeanSuggestionsProp
               <div>
                 <p className="text-xs text-[#C67C4E] font-medium mb-1">{bean.roasterName}</p>
                 <h4 className="font-semibold text-[#E6D2B5]">{bean.beanName}</h4>
+                {bean.reason && (
+                  <p className="text-[11px] text-[#C67C4E]/90 mt-0.5">{bean.reason}</p>
+                )}
               </div>
 
               {bean.roastLevel && (

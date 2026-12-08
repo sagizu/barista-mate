@@ -635,7 +635,10 @@ export function BeanLibrary({
                               <HybridDateInput
                                 id={`date-${bean.id}`}
                                 value={activeOpenedDate}
-                                onChange={(newVal) => updateGeneralSettings({ activeBeanOpenedDate: newVal })}
+                                onChange={(newVal) => {
+                                  updateGeneralSettings({ activeBeanOpenedDate: newVal });
+                                  updateBean(bean.id, { openedDate: newVal });
+                                }}
                                 className="h-7 py-0 px-2 text-xs bg-transparent border-[#C67C4E]/30 text-[#E6D2B5] focus-visible:ring-[#C67C4E]/50 focus-visible:ring-offset-0 focus:border-[#C67C4E]"
                               />
                             </div>
@@ -644,23 +647,27 @@ export function BeanLibrary({
                             try {
                               const daysSinceRoast = differenceInDays(new Date(), parseISO(bean.roastDate));
                               if (Number.isNaN(daysSinceRoast) || daysSinceRoast < 0) return null;
-                              if (daysSinceRoast <= 3) {
+                              const roast = bean.roastLevel || 3;
+                              const restDays = roast <= 2 ? 10 : roast >= 4 ? 3 : 5;
+                              const peakMaxDays = roast <= 2 ? 45 : roast >= 4 ? 25 : 35;
+
+                              if (daysSinceRoast <= restDays) {
                                 return (
                                   <Badge variant="outline" className="border-amber-500/40 bg-amber-950/30 text-amber-300 text-xs">
-                                    טרי מדי ({daysSinceRoast} ימים מהקלייה · מומלץ להמתין לדה-גז)
+                                    טרי מדי ({daysSinceRoast} ימים מהקלייה · מומלץ {restDays}+ ימי דה-גז)
                                   </Badge>
                                 );
                               }
-                              if (daysSinceRoast <= 30) {
+                              if (daysSinceRoast <= peakMaxDays) {
                                 return (
                                   <Badge variant="outline" className="border-emerald-500/40 bg-emerald-950/30 text-emerald-300 text-xs">
-                                    בחלון טריות אידיאלי ✨ ({daysSinceRoast} ימים מהקלייה)
+                                    בחלון שיא טריות ✨ ({daysSinceRoast} ימים מהקלייה)
                                   </Badge>
                                 );
                               }
                               return (
                                 <Badge variant="outline" className="border-[#C67C4E]/40 bg-[#1F1712] text-[#EAE0D5]/80 text-xs">
-                                  {daysSinceRoast} ימים מהקלייה
+                                  {daysSinceRoast} ימים מהקלייה · מומלץ להדק טחינה
                                 </Badge>
                               );
                             } catch {

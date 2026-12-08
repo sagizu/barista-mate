@@ -1,24 +1,29 @@
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { storage, auth } from "@/firebase-config";
-import imageCompression from "browser-image-compression";
-import { v4 as uuidv4 } from "uuid";
+
+function generateImageId(): string {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID();
+    }
+    return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 export async function uploadBeanImage(file: File): Promise<string> {
     const user = auth.currentUser;
     if (!user) throw new Error("User not authenticated");
 
-    // Compress the image before uploading
     const options = {
         maxSizeMB: 0.1, // 100KB max size
         maxWidthOrHeight: 600, // max 600x600 px
-        useWebWorker: false, // Disabling web worker to prevent hangs in some environments
+        useWebWorker: true,
         fileType: "image/webp" as string,
     };
 
     try {
+        const { default: imageCompression } = await import("browser-image-compression");
         const compressedFile = await imageCompression(file, options);
         
-        const filename = `${uuidv4()}.webp`;
+        const filename = `${generateImageId()}.webp`;
         const storageRef = ref(storage, `users/${user.uid}/beans/${filename}`);
 
         const snapshot = await uploadBytes(storageRef, compressedFile);

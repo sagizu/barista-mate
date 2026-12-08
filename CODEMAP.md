@@ -142,14 +142,12 @@ barista-mate/
 - The personal library provides quick text search, 1-tap horizontal roaster filter chips, advanced collapsible filters, and collapsible roaster accordions (collapsed by default, auto-expanded when searching/filtering) with compact expandable bean rows.
 
 #### Community Recommendation Engine (`components/bean-suggestions.tsx`)
-- Computes user flavor preferences and average roast level from the user's current bean library.
-- Queries `global_beans` using `where("flavorTags", "array-contains-any", topFlavors)`.
-- Calculates client-side relevancy scores (+2 per matching flavor tag, +1 for exact roast match, +0.5 for adjacent roast) and presents top 3 unowned candidates.
+- Computes rating-weighted user flavor preferences and average roast level (giving 2x weight to 4★+ beans and skipping <=2.5★ beans when others exist).
+- Queries `global_beans` using `where("flavorTags", "array-contains-any", topFlavors)` with a 5-minute in-memory TTL cache keyed by taste signature.
+- Scores candidates by weighted flavor match and roast proximity (penalizing >=2 roast gap), attaches a Hebrew explanation line, and presents top 3 unowned candidates.
 
 #### Image Compression & Storage Pipeline (`lib/storage.ts`)
-- `uploadBeanImage(file)` compresses raw images on the client via `browser-image-compression`:
-  - `maxSizeMB: 0.1` (100KB), `maxWidthOrHeight: 600px`, format converted to `.webp`.
-  - Saves file under path: `users/${user.uid}/beans/${uuidv4()}.webp`.
+- `uploadBeanImage(file)` dynamically imports `browser-image-compression` (`useWebWorker: true`, `maxSizeMB: 0.1`, `maxWidthOrHeight: 600`, `.webp`) and uses `crypto.randomUUID()` for filenames under `users/${user.uid}/beans/${id}.webp`.
 - `deleteBeanImage(imageUrl)` extracts object path from the public URL and deletes it, validating path ownership (`users/${user.uid}/`).
 
 ### 3.4 External API & Database Service Layer

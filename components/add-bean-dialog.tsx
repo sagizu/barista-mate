@@ -312,6 +312,18 @@ export function AddBeanDialog({
               <Input id="grindSetting" value={bean.grindSetting || ''} onChange={(e) => setBean({ ...bean, grindSetting: e.target.value || null })} />
              </div>
           </div>
+          <div>
+            <Label htmlFor="beanDose" className="text-right">מנת קפה מומלצת (גרם · אופציונלי)</Label>
+            <Input
+              id="beanDose"
+              type="number"
+              step="0.1"
+              min="1"
+              placeholder="למשל 18"
+              value={bean.dose ?? ''}
+              onChange={(e) => setBean({ ...bean, dose: e.target.value ? parseFloat(e.target.value) : undefined })}
+            />
+          </div>
            <div className="grid grid-cols-2 gap-4">
             <div>
                 <Label htmlFor="pricePaid">מחיר ששולם (₪)</Label>
