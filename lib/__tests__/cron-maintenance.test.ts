@@ -144,6 +144,58 @@ describe('Maintenance Cron Route (/api/cron/maintenance)', () => {
     expect(res.status).toBe(401);
   });
 
+  test('skips overdue alert when user was notified within the 3-day cooldown window', async () => {
+    mockGetUsers.mockResolvedValue({
+      docs: [
+        {
+          id: 'user-cooldown',
+          data: () => ({
+            pushToken: 'active-token',
+            pushTokens: ['active-token'],
+            lastMaintenanceNotifiedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+          }),
+          ref: { update: mockUpdateUser },
+        },
+      ],
+    });
+
+    mockGetMaintenance.mockResolvedValue({
+      data: () => ({
+        lastBackflush: '2020-01-01',
+      }),
+    });
+
+    const req = new Request('https://barista-mate.vercel.app/api/cron/maintenance', {
+      headers: { authorization: 'Bearer test-cron-secret' },
+    });
+
+    const res = await GET(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json).toEqual({ success: true, count: 0 });
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  test('rejects anonymous users on /api/test-push', async () => {
+    mockVerifyIdToken.mockResolvedValue({
+      uid: 'anon-uid',
+      firebase: { sign_in_provider: 'anonymous' },
+    });
+
+    const req = new Request('https://barista-mate.vercel.app/api/test-push', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        authorization: 'Bearer anon-token',
+      },
+      body: JSON.stringify({ userId: 'anon-uid' }),
+    });
+
+    const res = await testPushPOST(req);
+    expect(res.status).toBe(403);
+  });
+
   test('requires valid Firebase ID token on /api/test-push', async () => {
     const unauthReq = new Request('https://barista-mate.vercel.app/api/test-push', {
       method: 'POST',

@@ -26,7 +26,7 @@ import {
     AlertDialogTrigger,
   } from "@/components/ui/alert-dialog";
   
-import { updateProfile, GoogleAuthProvider, linkWithPopup } from 'firebase/auth';
+import { updateProfile, GoogleAuthProvider, linkWithPopup, reauthenticateWithPopup } from 'firebase/auth';
 import { doc, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../firebase-config';
 import { deleteUserData, createUserDocument } from '@/lib/user-service';
@@ -95,6 +95,16 @@ const UserSettingsDialog = ({ children, userBeans = [] }: UserSettingsDialogProp
     setIsDeleting(true);
     setError('');
     try {
+        // Re-authenticate before deleting data if the last sign-in is older than 5 minutes
+        const lastSignInTime = user.metadata?.lastSignInTime;
+        if (lastSignInTime && auth.currentUser && typeof reauthenticateWithPopup === 'function') {
+          const elapsedMs = Date.now() - Date.parse(lastSignInTime);
+          if (!Number.isNaN(elapsedMs) && elapsedMs > 5 * 60 * 1000) {
+            const provider = new GoogleAuthProvider();
+            await reauthenticateWithPopup(auth.currentUser, provider);
+          }
+        }
+
         // Delete all data in firestore
         await deleteUserData(user.uid);
 

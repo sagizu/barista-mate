@@ -1,15 +1,7 @@
 import { NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { syncCatalogAndPendingVerification } from '@/lib/catalog-sync';
-
-function isValidCronRequest(request: Request): boolean {
-  const cronSecret = process.env.CRON_SECRET;
-  const authHeader = request.headers.get('authorization');
-  if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
-    return true;
-  }
-  return false;
-}
+import { isValidCronSecret } from '@/lib/cron-auth';
 
 function validateDirectSubmission(body: any):
   | { type: 'roaster' | 'bean'; data: Record<string, any> }
@@ -67,7 +59,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Service unavailable' }, { status: 503 });
   }
 
-  if (!isValidCronRequest(request)) {
+  if (!isValidCronSecret(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

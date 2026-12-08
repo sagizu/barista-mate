@@ -20,6 +20,9 @@ export async function POST(request: Request) {
     let verifiedUid: string;
     try {
       const decoded = await adminAuth.verifyIdToken(bearerToken);
+      if (decoded.firebase?.sign_in_provider === 'anonymous') {
+        return NextResponse.json({ error: 'Forbidden: Registered account required' }, { status: 403 });
+      }
       verifiedUid = decoded.uid;
     } catch (authErr) {
       console.error('Invalid Firebase ID token in /api/test-push:', authErr);
@@ -60,7 +63,7 @@ export async function POST(request: Request) {
       tokensSet.add(token);
     }
 
-    const tokens = Array.from(tokensSet);
+    const tokens = Array.from(tokensSet).slice(0, 10);
     if (tokens.length === 0) {
       return NextResponse.json({ error: 'User has no registered push token' }, { status: 404 });
     }
@@ -70,7 +73,6 @@ export async function POST(request: Request) {
 
     let sentCount = 0;
     const invalidTokens: string[] = [];
-    let lastError: string | undefined;
 
     for (const targetToken of tokens) {
       try {
@@ -83,7 +85,7 @@ export async function POST(request: Request) {
           data: {
             title,
             body,
-            url: '/',
+            url: '/?tab=maintenance',
           },
           webpush: {
             headers: {
@@ -98,14 +100,13 @@ export async function POST(request: Request) {
               lang: 'he',
             },
             fcmOptions: {
-              link: '/',
+              link: '/?tab=maintenance',
             },
           },
         });
         sentCount++;
       } catch (err: any) {
-        console.error("Failed to send test push to token:", err);
-        lastError = err?.code || err?.message || 'FCM send error';
+        console.error("Failed to send test push to token:", err?.code || 'unknown');
         const errorCode = err?.code || err?.errorInfo?.code;
         if (
           errorCode === 'messaging/registration-token-not-registered' ||

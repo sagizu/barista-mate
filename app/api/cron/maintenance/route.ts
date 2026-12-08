@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import * as admin from 'firebase-admin';
 import { adminDb, adminMessaging } from '@/lib/firebase-admin';
 import { syncCatalogAndPendingVerification } from '@/lib/catalog-sync';
+import { isValidCronSecret } from '@/lib/cron-auth';
 
 const DEFAULT_MAINTENANCE_FREQUENCIES = {
   lastDescaling: 180,
@@ -9,11 +10,32 @@ const DEFAULT_MAINTENANCE_FREQUENCIES = {
   lastBackflush: 60,
 };
 
+const NOTIFICATION_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
+
+function isInCooldown(lastNotifiedAt: unknown, nowMs: number): boolean {
+  if (!lastNotifiedAt) return false;
+  let tsMs = NaN;
+  if (typeof lastNotifiedAt === 'string') {
+    tsMs = Date.parse(lastNotifiedAt);
+  } else if (typeof lastNotifiedAt === 'number') {
+    tsMs = lastNotifiedAt;
+  } else if (
+    typeof lastNotifiedAt === 'object' &&
+    lastNotifiedAt !== null &&
+    typeof (lastNotifiedAt as any).toMillis === 'function'
+  ) {
+    tsMs = (lastNotifiedAt as any).toMillis();
+  }
+  return !Number.isNaN(tsMs) && nowMs - tsMs < NOTIFICATION_COOLDOWN_MS;
+}
+
 export async function GET(request: Request) {
-  // Only allow Vercel Cron (with non-empty CRON_SECRET) OR local development server to trigger this
-  const authHeader = request.headers.get('authorization');
-  const cronSecret = process.env.CRON_SECRET?.trim();
-  const isVercelCron = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+  if (!adminDb || !adminMessaging) {
+    return NextResponse.json({ error: 'Service unavailable' }, { status: 503 });
+  }
+
+  // Only allow Vercel Cron (with constant-time CRON_SECRET check) OR local development server
+  const isVercelCron = isValidCronSecret(request);
 
   let isLocalDev = false;
   if (process.env.NODE_ENV === 'development') {
@@ -36,8 +58,11 @@ export async function GET(request: Request) {
     });
 
     const usersSnapshot = await adminDb.collection('users').get();
-    
+
     let notificationsSent = 0;
+    const now = new Date();
+    const nowMs = now.getTime();
+    const nowIso = now.toISOString();
 
     for (const doc of usersSnapshot.docs) {
       const userData = doc.data();
@@ -56,27 +81,32 @@ export async function GET(request: Request) {
       const tokens = Array.from(tokensSet);
       if (tokens.length === 0) continue;
 
+      // Prevent daily push spam while a task remains overdue
+      if (isInCooldown(userData.lastMaintenanceNotifiedAt, nowMs)) {
+        continue;
+      }
+
       const frequencies = {
         ...DEFAULT_MAINTENANCE_FREQUENCIES,
         ...(userData.preferences?.maintenanceFrequencies || {}),
       };
 
-      console.log("User:", doc.id, "frequencies:", frequencies, "tokenCount:", tokens.length);
-      // Get maintenance dates
-      const maintenanceDoc = await adminDb.collection('users').doc(doc.id).collection('maintenance').doc('log').get();
+      const maintenanceDoc = await adminDb
+        .collection('users')
+        .doc(doc.id)
+        .collection('maintenance')
+        .doc('log')
+        .get();
       const maintenanceDates = maintenanceDoc.data() || {};
-      console.log("Dates for", doc.id, ":", maintenanceDates);
 
       let needsBackflush = false;
       let needsDeepClean = false;
       let needsFilterChange = false;
 
-      const now = new Date();
-
       const checkOverdue = (key: string, frequency: number) => {
         const lastDateStr = maintenanceDates[key];
-        if (!lastDateStr) return false; // User requested not to alert if no date is set
-        
+        if (!lastDateStr) return false;
+
         // Parse YYYY-MM-DD as UTC midnight to avoid timezone off-by-one errors.
         const [year, month, day] = (lastDateStr as string).split('-').map(Number);
         const lastDateUTC = Date.UTC(year, month - 1, day);
@@ -85,32 +115,31 @@ export async function GET(request: Request) {
         return daysSince >= frequency;
       };
 
-      // Check Backflush
-      if (frequencies.lastBackflush) {
-        if (checkOverdue('lastBackflush', Number(frequencies.lastBackflush))) needsBackflush = true;
+      if (frequencies.lastBackflush && checkOverdue('lastBackflush', Number(frequencies.lastBackflush))) {
+        needsBackflush = true;
       }
-      
-      // Check Deep clean
-      if (frequencies.lastDescaling) {
-        if (checkOverdue('lastDescaling', Number(frequencies.lastDescaling))) needsDeepClean = true;
+      if (frequencies.lastDescaling && checkOverdue('lastDescaling', Number(frequencies.lastDescaling))) {
+        needsDeepClean = true;
       }
-      
-      // Check Water filter
-      if (frequencies.waterFilterLastChanged) {
-        if (checkOverdue('waterFilterLastChanged', Number(frequencies.waterFilterLastChanged))) needsFilterChange = true;
+      if (
+        frequencies.waterFilterLastChanged &&
+        checkOverdue('waterFilterLastChanged', Number(frequencies.waterFilterLastChanged))
+      ) {
+        needsFilterChange = true;
       }
 
       if (needsBackflush || needsDeepClean || needsFilterChange) {
-        // Construct the payload
-        let bodyText = "נדרש לבצע פעולת תחזוקה למכונה: ";
-        const tasks = [];
-        if (needsBackflush) tasks.push("ניקוי (Backflush)");
-        if (needsDeepClean) tasks.push("ניקוי אבנית");
-        if (needsFilterChange) tasks.push("החלפת פילטר");
-        bodyText += tasks.join(", ") + ".";
+        let bodyText = 'נדרש לבצע פעולת תחזוקה למכונה: ';
+        const tasks: string[] = [];
+        if (needsBackflush) tasks.push('ניקוי (Backflush)');
+        if (needsDeepClean) tasks.push('ניקוי אבנית');
+        if (needsFilterChange) tasks.push('החלפת פילטר');
+        bodyText += tasks.join(', ') + '.';
 
         const titleText = 'תזכורת תחזוקה | Barista Mate';
+        const targetUrl = '/?tab=maintenance';
         const invalidTokens: string[] = [];
+        let sentForUser = 0;
 
         for (const token of tokens) {
           const message: admin.messaging.Message = {
@@ -122,7 +151,7 @@ export async function GET(request: Request) {
             data: {
               title: titleText,
               body: bodyText,
-              url: '/',
+              url: targetUrl,
             },
             webpush: {
               headers: {
@@ -137,7 +166,7 @@ export async function GET(request: Request) {
                 lang: 'he',
               },
               fcmOptions: {
-                link: '/',
+                link: targetUrl,
               },
             },
           };
@@ -145,8 +174,9 @@ export async function GET(request: Request) {
           try {
             await adminMessaging.send(message);
             notificationsSent++;
+            sentForUser++;
           } catch (msgErr: any) {
-            console.error(`Failed to send to user ${doc.id} token:`, msgErr);
+            console.error('Failed to send maintenance push notification:', msgErr?.code || 'unknown');
             const errorCode = msgErr?.code || msgErr?.errorInfo?.code;
             if (
               errorCode === 'messaging/registration-token-not-registered' ||
@@ -157,16 +187,21 @@ export async function GET(request: Request) {
           }
         }
 
+        const updates: Record<string, any> = {};
+        if (sentForUser > 0) {
+          updates.lastMaintenanceNotifiedAt = nowIso;
+        }
         if (invalidTokens.length > 0) {
-          const updates: Record<string, any> = {
-            pushTokens: admin.firestore.FieldValue.arrayRemove(...invalidTokens),
-          };
+          updates.pushTokens = admin.firestore.FieldValue.arrayRemove(...invalidTokens);
           if (userData.pushToken && invalidTokens.includes(userData.pushToken)) {
             const remaining = tokens.filter((t) => !invalidTokens.includes(t));
             updates.pushToken = remaining.length > 0 ? remaining[0] : admin.firestore.FieldValue.delete();
           }
+        }
+
+        if (Object.keys(updates).length > 0) {
           await doc.ref.update(updates).catch((err) => {
-            console.error(`Failed to clean up invalid tokens for user ${doc.id}:`, err);
+            console.error('Failed to update user doc after maintenance push:', err?.code || 'unknown');
           });
         }
       }
@@ -174,7 +209,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ success: true, count: notificationsSent });
   } catch (error) {
-    console.error("Cron Error: ", error);
+    console.error('Cron Error:', error);
     return NextResponse.json({ error: 'Failed to process maintenance cron' }, { status: 500 });
   }
 }

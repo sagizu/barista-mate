@@ -100,7 +100,13 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      setFeedbackSent(localStorage.getItem("feedback_sent") === "true");
+      if (typeof window.localStorage?.getItem === "function") {
+        setFeedbackSent(window.localStorage.getItem("feedback_sent") === "true");
+      }
+      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      if (tabParam === "beans" || tabParam === "dial-in" || tabParam === "maintenance") {
+        setTab(tabParam);
+      }
     }
   }, []);
 

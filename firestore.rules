@@ -14,6 +14,7 @@ rules_version = '2';
 //   - preferences: map (optional, contains 'maintenanceFrequencies' map)
 //   - pushToken: string | null (optional, <= 4096 chars)
 //   - pushTokens: list<string> (optional, <= 50 items)
+//   - lastMaintenanceNotifiedAt: timestamp | string | null (optional, <= 64 chars if string; server-written cooldown)
 //
 // Subcollection: users/{userId}/beans/{beanId}
 // Fields:
@@ -88,7 +89,7 @@ rules_version = '2';
 //   - message: string (required, 1..2000 chars)
 //   - timestamp: timestamp (required, == request.time)
 //   - userContext: string | null (optional, <= 320 chars)
-//   - Create requires authentication; read, update, delete denied to clients.
+//   - Create requires registered (non-anonymous) user; read, update, delete denied to clients.
 // ===============================================================
 
 service cloud.firestore {
@@ -100,6 +101,10 @@ service cloud.firestore {
 
     function isAuthenticated() {
       return request.auth != null;
+    }
+
+    function isRegisteredUser() {
+      return isAuthenticated() && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
 
     function isOwner(userId) {
@@ -167,7 +172,8 @@ service cloud.firestore {
                'settings',
                'preferences',
                'pushToken',
-               'pushTokens'
+               'pushTokens',
+               'lastMaintenanceNotifiedAt'
              ]) &&
              uidUnchanged(userId) &&
              isValidOptionalNullableString(data, 'email', 320) &&
@@ -175,6 +181,7 @@ service cloud.firestore {
              isValidOptionalNullableString(data, 'pushToken', 4096) &&
              (!('pushTokens' in data) || (data.pushTokens is list && data.pushTokens.size() <= 50)) &&
              (!('createdAt' in data) || data.createdAt == null || data.createdAt is timestamp || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+             (!('lastMaintenanceNotifiedAt' in data) || data.lastMaintenanceNotifiedAt == null || data.lastMaintenanceNotifiedAt is timestamp || (data.lastMaintenanceNotifiedAt is string && data.lastMaintenanceNotifiedAt.size() <= 64)) &&
              isValidUserSettings(data) &&
              isValidUserPreferences(data);
     }
@@ -375,7 +382,7 @@ service cloud.firestore {
     // ===============================================================
 
     match /pending_verification/{docId} {
-      allow create: if isAuthenticated() && isValidPendingVerification(request.resource.data);
+      allow create: if isRegisteredUser() && isValidPendingVerification(request.resource.data);
       allow read, update, delete: if false;
     }
 
@@ -384,7 +391,7 @@ service cloud.firestore {
     // ===============================================================
 
     match /feedback/{feedbackId} {
-      allow create: if isAuthenticated() && isValidFeedback(request.resource.data);
+      allow create: if isRegisteredUser() && isValidFeedback(request.resource.data);
       allow read, update, delete: if false;
     }
   }

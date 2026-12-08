@@ -80,9 +80,10 @@ barista-mate/
 ├── roasteries.json             # Seed list of popular Israeli specialty coffee roasters
 ├── AGENTS.md                   # Always-on Antigravity AI workflow & project conventions
 ├── .agents/skills/barista-mate-workflow/SKILL.md  # Mandatory end-to-end project workflow skill
-├── firestore.rules             # Cloud Firestore security rules (owner-only beans, strict schema validation)
-├── storage.rules               # Firebase Storage security rules (owner-only <=1MB image uploads)
-├── firebase.json               # Firebase rules deployment configuration
+├── firestore.rules             # Cloud Firestore security rules (owner-only beans, registered-only queues, strict schema validation)
+├── firestore.indexes.json      # Cloud Firestore composite indexes (e.g., lastShot beanId + createdAt)
+├── storage.rules               # Firebase Storage security rules (registered owner-only <=1MB webp/jpeg/png/gif uploads)
+├── firebase.json               # Firebase rules & indexes deployment configuration
 ├── eslint.config.mjs           # ESLint v10 Flat Config (eslint-config-next/core-web-vitals)
 ├── next.config.js              # Next.js configuration (allowedDevOrigins & security headers)
 ├── tailwind.config.ts          # Tailwind CSS theme configuration (custom coffee palette)
@@ -171,10 +172,10 @@ barista-mate/
 | Configuration File | Scope & Critical Settings |
 | :--- | :--- |
 | `AGENTS.md` & `.agents/skills/barista-mate-workflow/SKILL.md` | **Mandatory AI agent rules & workflow**: Always-on project conventions (Hebrew UI, shadcn/ui, Firestore-only persistence, Spotlight layout, Vitest patterns) and end-to-end task workflow (plan, implement, docs, test/lint/build, push, Vercel verify). |
-| `next.config.js` | Configures `allowedDevOrigins` (env-overridable) and HTTP security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`). |
+| `next.config.js` | Configures `allowedDevOrigins` (env-overridable), HTTP security headers (`CSP`, `HSTS`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), and `no-cache` on `/firebase-messaging-sw.js`. |
 | `tailwind.config.ts` | Theme definitions: custom colors (`terracotta`, `coffee`, `amber`), Hebrew font mapping (`var(--font-hebrew)`), RTL class support. |
-| `firestore.rules` | Security rules: `users/{userId}` and subcollections (`beans`, `maintenance/log`, `roasters/private`, `lastShot`) restricted to owner; authenticated-only `feedback` and `pending_verification` with strict `hasOnly` allowlists; read-only `global_roasters`/`global_beans`. |
-| `storage.rules` | Firebase Storage rules: `users/{userId}/beans/{fileName}` restricted to owner, `<= 1MB`, `image/*` content type. |
+| `firestore.rules` | Security rules: `users/{userId}` and subcollections (`beans`, `maintenance/log`, `roasters/private`, `lastShot`) restricted to owner; registered-user-only `feedback` and `pending_verification` with strict `hasOnly` allowlists; read-only `global_roasters`/`global_beans`. |
+| `storage.rules` | Firebase Storage rules: `users/{userId}/beans/{fileName}` restricted to registered owner, `<= 1MB`, `image/(webp|jpeg|png|gif)` (blocks SVG). |
 | `eslint.config.mjs` | ESLint v10 Flat Config extending `eslint-config-next/core-web-vitals` for `npm run lint`. |
 | `vercel.json` | Schedules `/api/cron/maintenance` daily at 09:00 UTC via Vercel Cron. |
 | `vitest.config.ts` | Vitest configuration: JSDOM environment, setup file `jest.setup.js`, `@/*` alias resolution. |

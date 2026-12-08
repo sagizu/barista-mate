@@ -1,6 +1,20 @@
 import { getMessagingInstance, db } from "../firebase-config";
 import { getToken, deleteToken, onMessage } from "firebase/messaging";
-import { doc, setDoc, updateDoc, deleteField, arrayUnion, arrayRemove } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, deleteField, arrayUnion, arrayRemove } from "firebase/firestore";
+
+function sanitizeSameOriginUrl(rawUrl?: string): string {
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return "/";
+  if (typeof window === "undefined") return rawUrl.startsWith("/") ? rawUrl : "/";
+  try {
+    const resolved = new URL(rawUrl, window.location.origin);
+    if (resolved.origin !== window.location.origin) {
+      return "/";
+    }
+    return resolved.pathname + resolved.search + resolved.hash;
+  } catch {
+    return "/";
+  }
+}
 
 export const getOrRegisterServiceWorker = async (): Promise<ServiceWorkerRegistration | undefined> => {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
@@ -115,8 +129,18 @@ export const disableNotificationPermission = async (userId: string): Promise<voi
         const swRegistration = await getOrRegisterServiceWorker();
         const currentToken = await getToken(messagingInstance, buildTokenOptions(swRegistration));
         if (currentToken) {
+          let nextPrimaryToken: string | undefined;
+          try {
+            const snap = await getDoc(userRef);
+            const existingTokens: string[] = Array.isArray(snap.data()?.pushTokens)
+              ? snap.data()?.pushTokens
+              : [];
+            nextPrimaryToken = existingTokens.find((t) => typeof t === "string" && t && t !== currentToken);
+          } catch {
+            // Fall back to deleting pushToken
+          }
           await updateDoc(userRef, {
-            pushToken: deleteField(),
+            pushToken: nextPrimaryToken ?? deleteField(),
             pushTokens: arrayRemove(currentToken),
           });
           await deleteToken(messagingInstance).catch(() => {});
@@ -146,6 +170,7 @@ export const displaySystemNotification = async (
     return false;
   }
   const icon = "/icon-192.png";
+  const safeUrl = sanitizeSameOriginUrl(url);
   try {
     if ("serviceWorker" in navigator) {
       const registration =
@@ -159,7 +184,7 @@ export const displaySystemNotification = async (
           dir: "rtl",
           lang: "he",
           tag,
-          data: { url },
+          data: { url: safeUrl },
         });
         return true;
       }
