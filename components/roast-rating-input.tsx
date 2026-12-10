@@ -51,7 +51,7 @@ export const RoastRatingInput = ({
   }
 
   return (
-    <div className="flex gap-1" dir="rtl" role="radiogroup" aria-label="בחירת דרגת קלייה">
+    <div className="flex flex-wrap items-center gap-1" dir="rtl" role="radiogroup" aria-label="בחירת דרגת קלייה">
       {[1, 2, 3, 4, 5].map((star) => {
         const isFilled = star <= (hoverRating || rating);
         return (

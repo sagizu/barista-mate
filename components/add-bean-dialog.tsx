@@ -297,8 +297,8 @@ export function AddBeanDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
-             <div className="pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-testid="roast-grind-grid">
+             <div className="min-w-0 pt-1">
                 <Label>דרגת קלייה</Label>
                 <div className="pt-2">
                  <RoastRatingInput 
@@ -307,7 +307,7 @@ export function AddBeanDialog({
                  />
                 </div>
              </div>
-             <div>
+             <div className="min-w-0">
               <Label htmlFor="grindSetting" className="text-right">דרגת טחינה</Label>
               <Input id="grindSetting" value={bean.grindSetting || ''} onChange={(e) => setBean({ ...bean, grindSetting: e.target.value || null })} />
              </div>

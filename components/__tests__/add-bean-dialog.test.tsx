@@ -232,4 +232,11 @@ describe('AddBeanDialog', () => {
     const addRoasterDialog = await screen.findByRole('dialog', { name: /הוסף בית קלייה חדש/i });
     expect(within(addRoasterDialog).getByLabelText(/שם/i)).toHaveValue('NonExistent Roaster');
   });
+
+  test('stacks roast level and grind setting in a single column on mobile to prevent overlap', () => {
+    render(<AddBeanDialog open={true} onOpenChange={() => { }} onBeanAdded={onBeanAdded} beanToEdit={null} onDialogClose={onDialogClose} />);
+    const grid = screen.getByTestId('roast-grind-grid');
+    expect(grid.className).toContain('grid-cols-1');
+    expect(grid.className).toContain('sm:grid-cols-2');
+  });
 });
