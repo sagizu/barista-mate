@@ -57,14 +57,11 @@ export async function GET(request: Request) {
       console.error('Catalog sync during cron failed:', syncErr);
     });
 
-    const usersSnapshot = await adminDb.collection('users').get();
-
-    let notificationsSent = 0;
     const now = new Date();
     const nowMs = now.getTime();
     const nowIso = now.toISOString();
 
-    for (const doc of usersSnapshot.docs) {
+    const processUserDoc = async (doc: any): Promise<number> => {
       const userData = doc.data();
       const tokensSet = new Set<string>();
       if (typeof userData.pushToken === 'string' && userData.pushToken) {
@@ -79,11 +76,11 @@ export async function GET(request: Request) {
       }
 
       const tokens = Array.from(tokensSet);
-      if (tokens.length === 0) continue;
+      if (tokens.length === 0) return 0;
 
       // Prevent daily push spam while a task remains overdue
       if (isInCooldown(userData.lastMaintenanceNotifiedAt, nowMs)) {
-        continue;
+        return 0;
       }
 
       const frequencies = {
@@ -128,83 +125,119 @@ export async function GET(request: Request) {
         needsFilterChange = true;
       }
 
-      if (needsBackflush || needsDeepClean || needsFilterChange) {
-        let bodyText = 'נדרש לבצע פעולת תחזוקה למכונה: ';
-        const tasks: string[] = [];
-        if (needsBackflush) tasks.push('ניקוי (Backflush)');
-        if (needsDeepClean) tasks.push('ניקוי אבנית');
-        if (needsFilterChange) tasks.push('החלפת פילטר');
-        bodyText += tasks.join(', ') + '.';
+      if (!needsBackflush && !needsDeepClean && !needsFilterChange) {
+        return 0;
+      }
 
-        const titleText = 'תזכורת תחזוקה | Barista Mate';
-        const targetUrl = '/?tab=maintenance';
-        const invalidTokens: string[] = [];
-        let sentForUser = 0;
+      let bodyText = 'נדרש לבצע פעולת תחזוקה למכונה: ';
+      const tasks: string[] = [];
+      if (needsBackflush) tasks.push('ניקוי (Backflush)');
+      if (needsDeepClean) tasks.push('ניקוי אבנית');
+      if (needsFilterChange) tasks.push('החלפת פילטר');
+      bodyText += tasks.join(', ') + '.';
 
-        for (const token of tokens) {
-          const message: admin.messaging.Message = {
-            token,
+      const titleText = 'תזכורת תחזוקה | Barista Mate';
+      const targetUrl = '/?tab=maintenance';
+      const invalidTokens: string[] = [];
+      let sentForUser = 0;
+
+      for (const token of tokens) {
+        const message: admin.messaging.Message = {
+          token,
+          notification: {
+            title: titleText,
+            body: bodyText,
+          },
+          data: {
+            title: titleText,
+            body: bodyText,
+            url: targetUrl,
+          },
+          webpush: {
+            headers: {
+              Urgency: 'high',
+            },
             notification: {
               title: titleText,
               body: bodyText,
+              icon: '/icon-192.png',
+              badge: '/icon-192.png',
+              dir: 'rtl',
+              lang: 'he',
             },
-            data: {
-              title: titleText,
-              body: bodyText,
-              url: targetUrl,
+            fcmOptions: {
+              link: targetUrl,
             },
-            webpush: {
-              headers: {
-                Urgency: 'high',
-              },
-              notification: {
-                title: titleText,
-                body: bodyText,
-                icon: '/icon-192.png',
-                badge: '/icon-192.png',
-                dir: 'rtl',
-                lang: 'he',
-              },
-              fcmOptions: {
-                link: targetUrl,
-              },
-            },
-          };
+          },
+        };
 
-          try {
-            await adminMessaging.send(message);
-            notificationsSent++;
-            sentForUser++;
-          } catch (msgErr: any) {
-            console.error('Failed to send maintenance push notification:', msgErr?.code || 'unknown');
-            const errorCode = msgErr?.code || msgErr?.errorInfo?.code;
-            if (
-              errorCode === 'messaging/registration-token-not-registered' ||
-              errorCode === 'messaging/invalid-registration-token'
-            ) {
-              invalidTokens.push(token);
-            }
+        try {
+          await adminMessaging.send(message);
+          sentForUser++;
+        } catch (msgErr: any) {
+          console.error('Failed to send maintenance push notification:', msgErr?.code || 'unknown');
+          const errorCode = msgErr?.code || msgErr?.errorInfo?.code;
+          if (
+            errorCode === 'messaging/registration-token-not-registered' ||
+            errorCode === 'messaging/invalid-registration-token'
+          ) {
+            invalidTokens.push(token);
           }
-        }
-
-        const updates: Record<string, any> = {};
-        if (sentForUser > 0) {
-          updates.lastMaintenanceNotifiedAt = nowIso;
-        }
-        if (invalidTokens.length > 0) {
-          updates.pushTokens = admin.firestore.FieldValue.arrayRemove(...invalidTokens);
-          if (userData.pushToken && invalidTokens.includes(userData.pushToken)) {
-            const remaining = tokens.filter((t) => !invalidTokens.includes(t));
-            updates.pushToken = remaining.length > 0 ? remaining[0] : admin.firestore.FieldValue.delete();
-          }
-        }
-
-        if (Object.keys(updates).length > 0) {
-          await doc.ref.update(updates).catch((err) => {
-            console.error('Failed to update user doc after maintenance push:', err?.code || 'unknown');
-          });
         }
       }
+
+      const updates: Record<string, any> = {};
+      if (sentForUser > 0) {
+        updates.lastMaintenanceNotifiedAt = nowIso;
+      }
+      if (invalidTokens.length > 0) {
+        updates.pushTokens = admin.firestore.FieldValue.arrayRemove(...invalidTokens);
+        if (userData.pushToken && invalidTokens.includes(userData.pushToken)) {
+          const remaining = tokens.filter((t) => !invalidTokens.includes(t));
+          updates.pushToken = remaining.length > 0 ? remaining[0] : admin.firestore.FieldValue.delete();
+        }
+      }
+
+      if (Object.keys(updates).length > 0) {
+        await doc.ref.update(updates).catch((err: any) => {
+          console.error('Failed to update user doc after maintenance push:', err?.code || 'unknown');
+        });
+      }
+
+      return sentForUser;
+    };
+
+    // Paginate through users in batches of 200 (with fallback for minimal test mocks)
+    const usersCol = adminDb.collection('users');
+    const PAGE_SIZE = 200;
+    const CONCURRENCY = 10;
+    let notificationsSent = 0;
+
+    const processBatch = async (docs: any[]) => {
+      for (let i = 0; i < docs.length; i += CONCURRENCY) {
+        const slice = docs.slice(i, i + CONCURRENCY);
+        const results = await Promise.allSettled(slice.map((d) => processUserDoc(d)));
+        for (const r of results) {
+          if (r.status === 'fulfilled') notificationsSent += r.value;
+        }
+      }
+    };
+
+    if (typeof (usersCol as any).limit === 'function') {
+      let lastDoc: any = null;
+      while (true) {
+        const q = lastDoc
+          ? usersCol.limit(PAGE_SIZE).startAfter(lastDoc)
+          : usersCol.limit(PAGE_SIZE);
+        const pageSnap = await q.get();
+        if (pageSnap.docs.length === 0) break;
+        await processBatch(pageSnap.docs);
+        if (pageSnap.docs.length < PAGE_SIZE) break;
+        lastDoc = pageSnap.docs[pageSnap.docs.length - 1];
+      }
+    } else {
+      const usersSnapshot = await usersCol.get();
+      await processBatch(usersSnapshot.docs);
     }
 
     return NextResponse.json({ success: true, count: notificationsSent });

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { MaintenanceLog } from '@/components/maintenance-log';
 import * as firestore from '@/lib/firestore';
 import * as fcm from '@/lib/fcm';
-import * as auth from 'react-firebase-hooks/auth';
 import * as fs from 'firebase/firestore';
 import { format, subDays } from 'date-fns';
 
@@ -11,7 +10,6 @@ import { format, subDays } from 'date-fns';
 vi.mock('firebase/firestore');
 vi.mock('@/lib/firestore');
 vi.mock('@/lib/fcm');
-vi.mock('react-firebase-hooks/auth');
 
 const mockUser = {
   uid: 'test-user-id',
@@ -29,7 +27,6 @@ describe('MaintenanceLog Component', () => {
   beforeEach(() => {
     user = userEvent.setup();
 
-    vi.spyOn(auth, 'useAuthState').mockReturnValue([mockUser as any, false, undefined]);
     vi.spyOn(fs, 'doc').mockImplementation((...args: any[]) => {
       // Based on call, return a specific mock
       if (args[1] === 'users' && args[3] === 'maintenance') {

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { syncCatalogAndPendingVerification } from '@/lib/catalog-sync';
 import { isValidCronSecret } from '@/lib/cron-auth';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 function validateDirectSubmission(body: any):
   | { type: 'roaster' | 'bean'; data: Record<string, any> }
@@ -86,14 +87,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  let verifiedUid: string;
   try {
-    const decoded = await adminAuth.verifyIdToken(bearerToken);
+    const decoded = await adminAuth.verifyIdToken(bearerToken, true);
     if (decoded.firebase?.sign_in_provider === 'anonymous') {
       return NextResponse.json({ error: 'Forbidden: Registered account required' }, { status: 403 });
     }
+    verifiedUid = decoded.uid;
   } catch (authErr) {
     console.error('Invalid Firebase ID token in /api/catalog/sync:', authErr);
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const rate = checkRateLimit(`catalog-sync:${verifiedUid}`, 15, 5 * 60 * 1000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests' },
+      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+    );
   }
 
   try {

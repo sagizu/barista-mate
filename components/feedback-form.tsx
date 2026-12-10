@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { submitFeedback } from "@/lib/firestore";
+import { showToast } from "@/lib/toast";
 import { Loader2 } from "lucide-react";
 
 export function FeedbackForm({ onSuccess }: { onSuccess?: () => void } = {}) {
@@ -24,8 +25,8 @@ export function FeedbackForm({ onSuccess }: { onSuccess?: () => void } = {}) {
     setIsSuccess(false);
     try {
       await submitFeedback(message);
-      if (typeof window !== "undefined") {
-          localStorage.setItem("feedback_sent", "true");
+      if (typeof window !== "undefined" && typeof window.localStorage?.setItem === "function") {
+        window.localStorage.setItem("feedback_sent", "true");
       }
       if (onSuccess) onSuccess();
       setIsSuccess(true);
@@ -33,6 +34,7 @@ export function FeedbackForm({ onSuccess }: { onSuccess?: () => void } = {}) {
       setTimeout(() => setIsSuccess(false), 3000);
     } catch (error) {
       console.error("Error submitting feedback:", error);
+      showToast("שגיאה בשליחת הפידבק. ודא שאתה מחובר לחשבון רשום ונסה שוב.", "error");
     } finally {
       setIsSending(false);
     }

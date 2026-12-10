@@ -7,6 +7,7 @@ service firebase.storage {
       allow create, update: if request.auth != null
                             && request.auth.uid == userId
                             && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                            && fileName.matches('.*\\.(webp|jpe?g|png|gif)$')
                             && request.resource != null
                             && request.resource.size <= 1 * 1024 * 1024
                             && request.resource.contentType.matches('image/(webp|jpeg|png|gif)');

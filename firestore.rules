@@ -14,7 +14,7 @@ rules_version = '2';
 //   - preferences: map (optional, contains 'maintenanceFrequencies' map)
 //   - pushToken: string | null (optional, <= 4096 chars)
 //   - pushTokens: list<string> (optional, <= 50 items)
-//   - lastMaintenanceNotifiedAt: timestamp | string | null (optional, <= 64 chars if string; server-written cooldown)
+//   - lastMaintenanceNotifiedAt: timestamp | string | null (optional, <= 64 chars if string; server-written cooldown, client-immutable)
 //
 // Subcollection: users/{userId}/beans/{beanId}
 // Fields:
@@ -34,7 +34,7 @@ rules_version = '2';
 //   - roastDate: string | null (optional, <= 64 chars)
 //   - dose: number | null (optional, > 0)
 //   - rating: number | null (optional, 0..5)
-//   - imageUrl: string | null (optional, <= 2048 chars; when non-empty must start with https://firebasestorage.googleapis.com/)
+//   - imageUrl: string | null (optional, <= 2048 chars; when non-empty must match this project's Firebase Storage bucket)
 //
 // Subcollection: users/{userId}/maintenance/{docId}
 // Document ID: 'log' (writes restricted to docId == 'log')
@@ -134,7 +134,7 @@ service cloud.firestore {
              data.imageUrl == '' ||
              (data.imageUrl is string &&
               data.imageUrl.size() <= 2048 &&
-              data.imageUrl.matches('^https://firebasestorage\\.googleapis\\.com/.*'));
+              data.imageUrl.matches('^https://firebasestorage\\.googleapis\\.com/v0/b/(coffee-social-app-e8dda|barista-mate)[^/]*/o/.*'));
     }
 
     function isValidUserSettings(data) {
@@ -324,10 +324,13 @@ service cloud.firestore {
       allow read, delete: if isOwner(userId);
       allow create: if isOwner(userId) &&
                        isValidUser(request.resource.data, userId) &&
+                       !('lastMaintenanceNotifiedAt' in request.resource.data) &&
                        (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time);
       allow update: if isOwner(userId) &&
                        isValidUser(request.resource.data, userId) &&
                        uidNotModified() &&
+                       ((!('lastMaintenanceNotifiedAt' in request.resource.data) && !('lastMaintenanceNotifiedAt' in resource.data)) ||
+                        (('lastMaintenanceNotifiedAt' in resource.data) && ('lastMaintenanceNotifiedAt' in request.resource.data) && request.resource.data.lastMaintenanceNotifiedAt == resource.data.lastMaintenanceNotifiedAt)) &&
                        (!('createdAt' in resource.data)
                          ? (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time)
                          : request.resource.data.createdAt == resource.data.createdAt);

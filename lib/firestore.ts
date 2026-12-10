@@ -1,6 +1,6 @@
 
 import { auth, db } from "@/firebase-config";
-import { collection, addDoc, doc, updateDoc, deleteDoc, serverTimestamp, setDoc, getDoc, arrayUnion, query, where, getDocs, arrayRemove, deleteField, orderBy, limit } from "firebase/firestore";
+import { collection, addDoc, doc, updateDoc, deleteDoc, serverTimestamp, setDoc, getDoc, arrayUnion, query, where, getDocs, arrayRemove, deleteField, orderBy, limit, writeBatch } from "firebase/firestore";
 import type { SavedBean, MaintenanceDates, GeneralSettings, DialInRecord } from "./types";
 const getBeansCollection = () => {
     const user = auth.currentUser;
@@ -95,11 +95,12 @@ export const deleteBean = async (id: string) => {
             }
         }
 
-        // Clear activeBeanId if the deleted bean was currently active
+        // Atomically clear activeBeanId (if active) and delete the bean document
         const userRef = doc(db, 'users', user.uid);
         const userDoc = await getDoc(userRef);
+        const batch = writeBatch(db);
         if (userDoc.exists() && userDoc.data()?.settings?.general?.activeBeanId === id) {
-            await setDoc(
+            batch.set(
                 userRef,
                 {
                     settings: {
@@ -112,8 +113,8 @@ export const deleteBean = async (id: string) => {
                 { merge: true }
             );
         }
-
-        return await deleteDoc(beanRef);
+        batch.delete(beanRef);
+        await batch.commit();
     } catch (error) {
         handleError(error, 'deleteBean');
     }

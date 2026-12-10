@@ -97,11 +97,6 @@ if (typeof window !== 'undefined' && typeof window.localStorage?.getItem !== 'fu
     vi.stubGlobal('localStorage', memoryStorage);
 }
 
-// Mock auth hook
-vi.mock('react-firebase-hooks/auth', () => ({
-    useAuthState: vi.fn(() => [{ uid: 'test-user' }, false, undefined]),
-}));
-
 // Mock firebase-config to provide auth object for firestore calls
 vi.mock('@/firebase-config', () => ({
 	app: {},

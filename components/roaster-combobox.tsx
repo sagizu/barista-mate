@@ -32,7 +32,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getPrivateRoasters, addPrivateRoaster, deletePrivateRoaster, getGlobalRoasters } from "@/lib/firestore";
-import { useAuthState } from 'react-firebase-hooks/auth';
+import { useAuth } from '@/lib/auth-context';
 import { auth } from '@/firebase-config';
 
 interface RoasterComboboxProps {
@@ -133,7 +133,8 @@ function DeleteRoasterDialog({ open, onOpenChange, roasterName, onRoasterDeleted
 
 export function RoasterCombobox({ value, onChange, "aria-labelledby": ariaLabelledBy }: RoasterComboboxProps) {
   const [open, setOpen] = React.useState(false)
-  const [user] = useAuthState(auth);
+  const { user: contextUser } = useAuth();
+  const user = contextUser || auth.currentUser;
   const [privateRoasters, setPrivateRoasters] = React.useState<string[]>([]);
   const [globalRoasters, setGlobalRoasters] = React.useState<{id: string, name: string}[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);

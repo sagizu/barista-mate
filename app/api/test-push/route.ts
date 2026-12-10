@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import * as admin from 'firebase-admin';
 import { adminDb, adminMessaging, adminAuth } from '@/lib/firebase-admin';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function POST(request: Request) {
   if (!adminAuth || !adminDb || !adminMessaging) {
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
 
     let verifiedUid: string;
     try {
-      const decoded = await adminAuth.verifyIdToken(bearerToken);
+      const decoded = await adminAuth.verifyIdToken(bearerToken, true);
       if (decoded.firebase?.sign_in_provider === 'anonymous') {
         return NextResponse.json({ error: 'Forbidden: Registered account required' }, { status: 403 });
       }
@@ -27,6 +28,14 @@ export async function POST(request: Request) {
     } catch (authErr) {
       console.error('Invalid Firebase ID token in /api/test-push:', authErr);
       return NextResponse.json({ error: 'Unauthorized: Invalid ID token' }, { status: 401 });
+    }
+
+    const rate = checkRateLimit(`test-push:${verifiedUid}`, 5, 5 * 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+      );
     }
 
     const requestBody = await request.json().catch(() => ({}));

@@ -1,7 +1,13 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp, getApps } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { getMessaging, isSupported } from "firebase/messaging";
 
@@ -24,7 +30,20 @@ const hasValidApiKey = Boolean(
 const auth = (typeof window !== "undefined" || hasValidApiKey
   ? getAuth(app)
   : ({} as ReturnType<typeof getAuth>));
-const db = getFirestore(app);
+let db: Firestore;
+if (typeof window !== "undefined" && typeof indexedDB !== "undefined") {
+  try {
+    db = initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    });
+  } catch {
+    db = getFirestore(app);
+  }
+} else {
+  db = getFirestore(app);
+}
 const storage = getStorage(app);
 
 let _messaging: ReturnType<typeof getMessaging> | null = null;

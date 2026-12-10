@@ -68,7 +68,8 @@ barista-mate/
 │   ├── dial-in.ts              # Mathematical engine for espresso extraction calculations
 │   ├── fcm.ts                  # Client FCM token registration and foreground message handling
 │   ├── firebase-admin.ts       # Server-side Firebase Admin initialization (Firestore & Messaging)
-│   ├── firestore.ts            # Client Firestore operations (beans, roasters, settings, feedback)
+│   ├── firestore.ts            # Client Firestore operations (beans, roasters, settings, feedback, TTL caches)
+│   ├── rate-limit.ts           # Sliding-window in-memory rate limiter for API routes
 │   ├── storage.ts              # Client image compression & upload to Firebase Storage
 │   ├── toast.ts                # Lightweight event-based Toast dispatcher for unified Hebrew UI feedback
 │   ├── types.ts                # TypeScript domain models (SavedBean, DialInRecord, MaintenanceDates)

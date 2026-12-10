@@ -31,6 +31,84 @@ export async function syncCatalogAndPendingVerification(
   let skippedTestDocs = 0;
   let deletedPendingDocs = 0;
 
+  // Fast path: targeted lookup for a single direct submission without scanning all global collections
+  const roastersCol = adminDb.collection('global_roasters');
+  const beansCol = adminDb.collection('global_beans');
+  if (
+    directSubmission &&
+    typeof (roastersCol as any).where === 'function' &&
+    typeof (beansCol as any).where === 'function'
+  ) {
+    if (directSubmission.data?.isTestData) {
+      return {
+        success: true,
+        promotedRoasters,
+        promotedBeans,
+        normalizedGlobalDocs,
+        skippedTestDocs: 1,
+        deletedPendingDocs,
+      };
+    }
+
+    const ensureRoasterTargeted = async (rawName?: string): Promise<string | null> => {
+      const trimmed = (rawName || '').trim();
+      if (!trimmed) return null;
+      const staticMatch = roasteries.find((r) => r.trim().toLowerCase() === trimmed.toLowerCase());
+      if (staticMatch) return staticMatch.trim();
+
+      const existingSnap = await roastersCol.where('name', '==', trimmed).limit(1).get();
+      if (!existingSnap.empty) return trimmed;
+
+      await roastersCol.add({ name: trimmed });
+      promotedRoasters.push(trimmed);
+      return trimmed;
+    };
+
+    if (directSubmission.type === 'roaster') {
+      await ensureRoasterTargeted(directSubmission.data?.name);
+    } else if (directSubmission.type === 'bean') {
+      const rawRoaster = (directSubmission.data?.roasterName || '').trim();
+      const beanName = (directSubmission.data?.beanName || '').trim();
+      if (rawRoaster && beanName) {
+        const canonicalRoaster = (await ensureRoasterTargeted(rawRoaster)) || rawRoaster;
+        const existingBeanSnap = await beansCol
+          .where('roasterName', '==', canonicalRoaster)
+          .where('beanName', '==', beanName)
+          .limit(1)
+          .get();
+
+        if (existingBeanSnap.empty) {
+          const payload: Record<string, any> = { roasterName: canonicalRoaster, beanName };
+          const rawRoast = directSubmission.data?.roastLevel;
+          if (rawRoast !== undefined && rawRoast !== null && rawRoast !== '') {
+            const numRoast = Number(rawRoast);
+            if (!Number.isNaN(numRoast) && numRoast >= 1 && numRoast <= 5) {
+              payload.roastLevel = numRoast;
+            }
+          }
+          if (Array.isArray(directSubmission.data?.flavorTags) && directSubmission.data.flavorTags.length > 0) {
+            const cleanTags = directSubmission.data.flavorTags
+              .filter((t: unknown): t is string => typeof t === 'string' && t.trim().length > 0)
+              .map((t) => t.trim())
+              .slice(0, 20);
+            if (cleanTags.length > 0) payload.flavorTags = cleanTags;
+          }
+          await beansCol.add(payload);
+          promotedBeans.push({ roasterName: canonicalRoaster, beanName });
+        }
+      }
+    }
+
+    return {
+      success: true,
+      promotedRoasters,
+      promotedBeans,
+      normalizedGlobalDocs,
+      skippedTestDocs,
+      deletedPendingDocs,
+    };
+  }
+
   // 1. Build case-insensitive lookup of static + global roasters
   const knownRoasters = new Map<string, string>();
   for (const r of roasteries) {
