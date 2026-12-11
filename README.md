@@ -23,7 +23,7 @@ A professional Progressive Web App (PWA) designed to manage and perfect your hom
 - **Smart Stopwatch & Live Target Bar**: One-click or Spacebar stopwatch with a live color-coded target zone progress bar; calculation is automatically triggered when you stop the timer.
 - **Traffic Light Feedback**: Get instant, color-coded feedback (Perfect, Good, Bad) on your shot's accuracy.
 - **Grind Adjustment Guidance**: The app suggests whether to grind finer or coarser based on the shot time vs. the target.
-- **Last Shot Display**: The calculator now displays the details of the last shot, providing a quick reference for your previous extraction.
+- **Last Shot, Shot Deltas & Best Recipe Pin**: Returning users get 1-tap morning readiness pre-filled from their last shot or active bean's pinned best recipe, with shot-to-shot time deltas and grinder context.
 
 ### 4. Bean & Roast Management
 - **Cross-Device Sync**: All beans are stored in Firestore, so your bean library syncs seamlessly across multiple devices when logged into the same account.

@@ -158,26 +158,35 @@ export const updateMaintenanceFrequencies = async (frequencies: {[key: string]: 
 
 
 
-// Save the last shot record and append to shot history
-export const saveLastShot = async (record: Omit<DialInRecord, 'createdAt'>) => {
+// Save the last shot record and atomically append (or update) shot history
+export const saveLastShot = async (
+    record: Omit<DialInRecord, 'createdAt' | 'id'>,
+    existingHistoryId?: string | null
+): Promise<string | undefined> => {
     try {
         const user = auth.currentUser;
         if (!user) throw new Error("User not authenticated");
         const cleanRecord = Object.fromEntries(
             Object.entries(record).filter(([, v]) => v !== undefined)
         );
+        const payload = {
+            ...cleanRecord,
+            createdAt: serverTimestamp(),
+        };
         const lastShotRef = doc(db, 'users', user.uid, 'lastShot', 'current');
-        await setDoc(lastShotRef, {
-            ...cleanRecord,
-            createdAt: serverTimestamp()
-        });
         const historyCol = collection(db, 'users', user.uid, 'lastShot');
-        await addDoc(historyCol, {
-            ...cleanRecord,
-            createdAt: serverTimestamp()
-        });
+        const historyRef = existingHistoryId
+            ? doc(db, 'users', user.uid, 'lastShot', existingHistoryId)
+            : doc(historyCol);
+
+        const batch = writeBatch(db);
+        batch.set(lastShotRef, payload);
+        batch.set(historyRef, payload);
+        await batch.commit();
+        return historyRef.id;
     } catch (error) {
         handleError(error, 'saveLastShot');
+        return undefined;
     }
 };
 
@@ -187,13 +196,13 @@ export const getRecentShots = async (beanId?: string | null): Promise<DialInReco
         if (!user) return [];
         const historyCol = collection(db, 'users', user.uid, 'lastShot');
         const q = beanId
-            ? query(historyCol, where('beanId', '==', beanId), orderBy('createdAt', 'desc'), limit(5))
+            ? query(historyCol, where('beanId', '==', beanId), orderBy('createdAt', 'desc'), limit(6))
             : query(historyCol, orderBy('createdAt', 'desc'), limit(6));
         const snapshot = await getDocs(q);
         return snapshot.docs
             .filter((d) => d.id !== 'current')
             .slice(0, 5)
-            .map((d) => d.data() as DialInRecord);
+            .map((d) => ({ id: d.id, ...(d.data() as DialInRecord) }));
     } catch (error: any) {
         if (error?.code === 'permission-denied') return [];
         return [];

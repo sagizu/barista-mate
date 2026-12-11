@@ -78,20 +78,20 @@ describe('BeanLibrary', () => {
       expect(roasteryTitles[1]).toHaveTextContent('B Roastery');
     });
 
-    // Roasters are collapsed by default; expand both to verify bean sorting inside
-    expect(screen.queryByText(/Blend/)).not.toBeInTheDocument();
-
-    const roasteryTitles = screen.getAllByTestId('roastery-title');
-    fireEvent.click(roasteryTitles[0].closest('button')!);
-    fireEvent.click(roasteryTitles[1].closest('button')!);
-
-    // Check bean name sorting within the same roastery
+    // Small libraries (<= 5 beans) auto-expand by default so beans are immediately visible
     await waitFor(() => {
       const bRoasteryBeans = screen.getAllByText(/Blend/);
       // Based on sorting: Y Blend (from A), then X Blend, then Z Blend (both from B)
       expect(bRoasteryBeans[0]).toHaveTextContent('Y Blend');
       expect(bRoasteryBeans[1]).toHaveTextContent('X Blend');
       expect(bRoasteryBeans[2]).toHaveTextContent('Z Blend');
+    });
+
+    // Clicking a roaster header collapses its beans
+    const roasteryTitles = screen.getAllByTestId('roastery-title');
+    fireEvent.click(roasteryTitles[0].closest('button')!);
+    await waitFor(() => {
+      expect(screen.queryByText('Y Blend')).not.toBeInTheDocument();
     });
   });
 

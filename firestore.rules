@@ -11,7 +11,7 @@ rules_version = '2';
 //   - displayName: string | null (optional, <= 200 chars)
 //   - createdAt: timestamp (optional, set to request.time on create, immutable on update)
 //   - settings: map (optional, contains 'general' map with machineName, grinderName, activeBeanId, activeBeanOpenedDate)
-//   - preferences: map (optional, contains 'maintenanceFrequencies' map)
+//   - preferences: map (optional, contains 'maintenanceFrequencies' map with keys lastGroupHeadCleaning, lastBackflush, lastDescaling, waterFilterLastChanged as positive numbers <= 3650)
 //   - pushToken: string | null (optional, <= 4096 chars)
 //   - pushTokens: list<string> (optional, <= 50 items)
 //   - lastMaintenanceNotifiedAt: timestamp | string | null (optional, <= 64 chars if string; server-written cooldown, client-immutable)
@@ -23,6 +23,7 @@ rules_version = '2';
 //   - beanName: string (required, 1..200 chars)
 //   - isTestData: bool (optional)
 //   - grindSetting: string | null (optional, <= 200 chars)
+//   - grinderName: string | null (optional, <= 200 chars)
 //   - roastLevel: number | null (optional, 1..5)
 //   - beanDescription: string | null (optional, <= 2000 chars)
 //   - flavorTags: list<string> (optional, <= 50 items)
@@ -35,6 +36,7 @@ rules_version = '2';
 //   - dose: number | null (optional, > 0)
 //   - rating: number | null (optional, 0..5)
 //   - imageUrl: string | null (optional, <= 2048 chars; when non-empty must match this project's Firebase Storage bucket)
+//   - bestRecipe: map | null (optional, drinkType in ['ristretto', 'espresso', 'lungo'], optional nullable grindSetting/grinderName <= 200 chars, optional nullable dose > 0, yieldGrams > 0, time > 0 && <= 300)
 //
 // Subcollection: users/{userId}/maintenance/{docId}
 // Document ID: 'log' (writes restricted to docId == 'log')
@@ -53,6 +55,7 @@ rules_version = '2';
 //   - feedback: string (required, <= 50 chars)
 //   - advice: string (required, <= 500 chars)
 //   - grindSetting: string (optional, <= 200 chars)
+//   - grinderName: string | null (optional, <= 200 chars)
 //   - dose: number (optional, > 0)
 //   - beanId: string | null (optional, <= 200 chars)
 //   - yieldGrams: number | null (optional, > 0)
@@ -150,13 +153,48 @@ service cloud.firestore {
                 isValidOptionalNullableString(data.settings.general, 'activeBeanOpenedDate', 100))));
     }
 
+    function isValidMaintenanceFrequency(freqs, field) {
+      return !(field in freqs) ||
+             (freqs[field] is number && freqs[field] > 0 && freqs[field] <= 3650);
+    }
+
     function isValidUserPreferences(data) {
       return !('preferences' in data) ||
              (data.preferences is map &&
               data.preferences.keys().hasOnly(['maintenanceFrequencies']) &&
               (!('maintenanceFrequencies' in data.preferences) ||
                (data.preferences.maintenanceFrequencies is map &&
-                data.preferences.maintenanceFrequencies.size() <= 20)));
+                data.preferences.maintenanceFrequencies.keys().hasOnly([
+                  'lastGroupHeadCleaning',
+                  'lastBackflush',
+                  'lastDescaling',
+                  'waterFilterLastChanged'
+                ]) &&
+                isValidMaintenanceFrequency(data.preferences.maintenanceFrequencies, 'lastGroupHeadCleaning') &&
+                isValidMaintenanceFrequency(data.preferences.maintenanceFrequencies, 'lastBackflush') &&
+                isValidMaintenanceFrequency(data.preferences.maintenanceFrequencies, 'lastDescaling') &&
+                isValidMaintenanceFrequency(data.preferences.maintenanceFrequencies, 'waterFilterLastChanged'))));
+    }
+
+    function isValidBestRecipe(data) {
+      return !('bestRecipe' in data) ||
+             data.bestRecipe == null ||
+             (data.bestRecipe is map &&
+              data.bestRecipe.keys().hasOnly([
+                'drinkType',
+                'grindSetting',
+                'grinderName',
+                'dose',
+                'yieldGrams',
+                'time'
+              ]) &&
+              'drinkType' in data.bestRecipe &&
+              data.bestRecipe.drinkType in ['ristretto', 'espresso', 'lungo'] &&
+              isValidOptionalNullableString(data.bestRecipe, 'grindSetting', 200) &&
+              isValidOptionalNullableString(data.bestRecipe, 'grinderName', 200) &&
+              (!('dose' in data.bestRecipe) || data.bestRecipe.dose == null || (data.bestRecipe.dose is number && data.bestRecipe.dose > 0)) &&
+              (!('yieldGrams' in data.bestRecipe) || data.bestRecipe.yieldGrams == null || (data.bestRecipe.yieldGrams is number && data.bestRecipe.yieldGrams > 0)) &&
+              (!('time' in data.bestRecipe) || data.bestRecipe.time == null || (data.bestRecipe.time is number && data.bestRecipe.time > 0 && data.bestRecipe.time <= 300)));
     }
 
     // ===============================================================
@@ -193,6 +231,7 @@ service cloud.firestore {
                'beanName',
                'isTestData',
                'grindSetting',
+               'grinderName',
                'roastLevel',
                'beanDescription',
                'flavorTags',
@@ -204,7 +243,8 @@ service cloud.firestore {
                'roastDate',
                'dose',
                'rating',
-               'imageUrl'
+               'imageUrl',
+               'bestRecipe'
              ]) &&
              data.roasterName is string &&
              data.roasterName.size() > 0 &&
@@ -214,10 +254,12 @@ service cloud.firestore {
              data.beanName.size() <= 200 &&
              isValidOptionalNullableString(data, 'id', 200) &&
              isValidOptionalNullableString(data, 'grindSetting', 200) &&
+             isValidOptionalNullableString(data, 'grinderName', 200) &&
              isValidOptionalNullableString(data, 'beanDescription', 2000) &&
              isValidOptionalNullableString(data, 'openedDate', 100) &&
              isValidOptionalNullableString(data, 'roastDate', 64) &&
              isValidBeanImageUrl(data) &&
+             isValidBestRecipe(data) &&
              (!('createdAt' in data) || data.createdAt == null || data.createdAt is timestamp || (data.createdAt is string && data.createdAt.size() <= 64)) &&
              (!('isTestData' in data) || data.isTestData is bool) &&
              (!('flavorTags' in data) || (data.flavorTags is list && data.flavorTags.size() <= 50)) &&
@@ -251,6 +293,7 @@ service cloud.firestore {
                'feedback',
                'advice',
                'grindSetting',
+               'grinderName',
                'dose',
                'beanId',
                'yieldGrams',
@@ -264,6 +307,7 @@ service cloud.firestore {
              data.feedback is string && data.feedback.size() <= 50 &&
              data.advice is string && data.advice.size() <= 500 &&
              isValidOptionalNullableString(data, 'grindSetting', 200) &&
+             isValidOptionalNullableString(data, 'grinderName', 200) &&
              (!('dose' in data) || data.dose == null || (data.dose is number && data.dose > 0)) &&
              isValidOptionalNullableString(data, 'beanId', 200) &&
              (!('yieldGrams' in data) || data.yieldGrams == null || (data.yieldGrams is number && data.yieldGrams > 0)) &&

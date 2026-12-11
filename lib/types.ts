@@ -10,6 +10,7 @@ export interface Roastery {
 }
 
 export interface DialInRecord {
+  id?: string;
   drinkType: DrinkType;
   roastLevel: number;
   time: number;
@@ -17,11 +18,21 @@ export interface DialInRecord {
   feedback: DialInFeedback;
   advice: string;
   grindSetting?: string;
+  grinderName?: string;
   dose?: number;
   yieldGrams?: number;
   tasteFeedback?: TasteFeedback;
   beanId?: string | null;
   createdAt: string;
+}
+
+export interface BestRecipe {
+  drinkType: DrinkType;
+  grindSetting?: string | null;
+  grinderName?: string | null;
+  dose?: number | null;
+  yieldGrams?: number | null;
+  time?: number | null;
 }
 
 export interface SavedBean {
@@ -30,6 +41,7 @@ export interface SavedBean {
   beanName: string;
   isTestData?: boolean;
   grindSetting?: string | null;
+  grinderName?: string | null;
   roastLevel?: RoastLevel | null;
   beanDescription?: string | null;
   /** Flavor profile tags (multiple) */
@@ -43,6 +55,7 @@ export interface SavedBean {
   dose?: number;
   rating?: number | null;
   imageUrl?: string | null;
+  bestRecipe?: BestRecipe | null;
 }
 
 export interface MaintenanceDates {

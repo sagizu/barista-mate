@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
-import { Coffee, Settings, User, LogOut, MessageSquare, Award } from "lucide-react";
+import { Coffee, Settings, User, LogOut, MessageSquare, Award, Calculator, Wrench } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { db } from '../firebase-config';
 import { signOut } from 'firebase/auth';
@@ -71,6 +71,7 @@ function FeedbackTriggerButton({
   onClick: () => void;
 }) {
   const [pulseClass, setPulseClass] = useState("animate-soft-pulse-initial");
+  const pulseEndTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (feedbackSent) {
@@ -83,7 +84,10 @@ function FeedbackTriggerButton({
 
     const intervalTimer = setInterval(() => {
       setPulseClass("animate-soft-pulse");
-      setTimeout(() => {
+      if (pulseEndTimeoutRef.current) {
+        clearTimeout(pulseEndTimeoutRef.current);
+      }
+      pulseEndTimeoutRef.current = setTimeout(() => {
         setPulseClass("");
       }, 1200);
     }, 60000);
@@ -91,6 +95,9 @@ function FeedbackTriggerButton({
     return () => {
       clearTimeout(initialTimer);
       clearInterval(intervalTimer);
+      if (pulseEndTimeoutRef.current) {
+        clearTimeout(pulseEndTimeoutRef.current);
+      }
     };
   }, [feedbackSent]);
 
@@ -119,6 +126,7 @@ export default function Dashboard() {
   const [guestSignOutOpen, setGuestSignOutOpen] = useState(false);
   const [isUpgradingGuest, setIsUpgradingGuest] = useState(false);
   const [feedbackSent, setFeedbackSent] = useState(false);
+  const [addBeanTrigger, setAddBeanTrigger] = useState(0);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -544,19 +552,40 @@ return (
         </AlertDialogContent>
       </AlertDialog>
 
-      <main id="main-content" className="flex-1 w-full container mx-auto px-4 py-8 max-w-7xl">
-        <PwaInstallBanner />
-        <GuestUpgradeBanner beanCount={beans.length} />
-        {beansLoaded && userData !== null && !(beans.length > 0 && hasDialIn && (Boolean(userData?.pushToken) || (Array.isArray(userData?.pushTokens) && userData.pushTokens.length > 0))) && (
-          <OnboardingChecklist
-            hasBean={beans.length > 0}
-            hasDialIn={hasDialIn}
-            hasPush={Boolean(userData?.pushToken) || (Array.isArray(userData?.pushTokens) && userData.pushTokens.length > 0)}
-            onNavigateTab={setTab}
-          />
-        )}
+      <main id="main-content" className="flex-1 w-full container mx-auto px-4 pt-4 pb-24 sm:py-8 max-w-7xl">
+        {/* Single-slot priority banner queue to avoid mobile banner stacking */}
+        {(() => {
+          const hasSavedActivity = beans.length > 0 || hasDialIn;
+          const hasPush =
+            Boolean(userData?.pushToken) ||
+            (Array.isArray(userData?.pushTokens) && userData.pushTokens.length > 0);
+          const showOnboarding =
+            beansLoaded && userData !== null && !(beans.length > 0 && hasDialIn && hasPush);
+
+          if (user?.isAnonymous && hasSavedActivity) {
+            return <GuestUpgradeBanner beanCount={beans.length} />;
+          }
+          if (showOnboarding) {
+            return (
+              <OnboardingChecklist
+                hasBean={beans.length > 0}
+                hasDialIn={hasDialIn}
+                hasPush={hasPush}
+                onNavigateTab={setTab}
+                onAddFirstBean={() => {
+                  setTab("beans");
+                  setAddBeanTrigger((c) => c + 1);
+                }}
+              />
+            );
+          }
+          if (hasSavedActivity) {
+            return <PwaInstallBanner />;
+          }
+          return null;
+        })()}
         <Tabs value={tab} onValueChange={setTab} className="w-full flex flex-col items-center">
-          <TabsList className="grid w-full h-auto grid-cols-3 gap-2 sm:h-10 max-w-xl mb-6">
+          <TabsList className="hidden sm:grid w-full h-10 grid-cols-3 gap-2 max-w-xl mb-6">
             <TabsTrigger value="beans">ספריית פולים</TabsTrigger>
             <TabsTrigger value="dial-in">כיול</TabsTrigger>
             <TabsTrigger value="maintenance" className="relative">
@@ -571,10 +600,16 @@ return (
               managedByParent
               sharedBeans={beansLoaded ? beans : undefined}
               sharedGeneralSettings={userData !== null ? settings : undefined}
+              onNavigateToDialIn={() => setTab("dial-in")}
+              externalAddBeanTrigger={addBeanTrigger}
             />
           </TabsContent>
           <TabsContent value="dial-in" className="w-full mt-0">
-            <SmartDialIn activeBean={activeBean} />
+            <SmartDialIn
+              activeBean={activeBean}
+              grinderName={settings.grinderName}
+              machineName={settings.machineName}
+            />
           </TabsContent>
           <TabsContent value="maintenance" className="w-full mt-0">
             <MaintenanceLog
@@ -586,7 +621,54 @@ return (
         </Tabs>
       </main>
 
-      <footer className="w-full border-t border-[#3E2C22] py-6 mt-auto bg-[#0f0a08]/80">
+      {/* Mobile Bottom Navigation Bar (thumb-zone ergonomics) */}
+      <nav
+        aria-label="ניווט ראשי"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#3E2C22] bg-[#1F1712]/95 backdrop-blur supports-[backdrop-filter]:bg-[#1F1712]/90 pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-3 h-16">
+          <button
+            type="button"
+            onClick={() => setTab("beans")}
+            aria-current={tab === "beans" ? "page" : undefined}
+            className={`flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors ${
+              tab === "beans" ? "text-[#C67C4E]" : "text-[#EAE0D5]/65 hover:text-[#E6D2B5]"
+            }`}
+          >
+            <Coffee className="h-5 w-5" />
+            <span>פולים</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("dial-in")}
+            aria-current={tab === "dial-in" ? "page" : undefined}
+            className={`flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors ${
+              tab === "dial-in" ? "text-[#C67C4E]" : "text-[#EAE0D5]/65 hover:text-[#E6D2B5]"
+            }`}
+          >
+            <Calculator className="h-5 w-5" />
+            <span>כיול</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("maintenance")}
+            aria-current={tab === "maintenance" ? "page" : undefined}
+            className={`relative flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors ${
+              tab === "maintenance" ? "text-[#C67C4E]" : "text-[#EAE0D5]/65 hover:text-[#E6D2B5]"
+            }`}
+          >
+            <div className="relative">
+              <Wrench className="h-5 w-5" />
+              {hasOverdueMaintenance && (
+                <span className="absolute -top-0.5 -left-1 w-2 h-2 rounded-full bg-[#C67C4E] animate-pulse" />
+              )}
+            </div>
+            <span>תחזוקה</span>
+          </button>
+        </div>
+      </nav>
+
+      <footer className="hidden sm:block w-full border-t border-[#3E2C22] py-6 mt-auto bg-[#0f0a08]/80">
         <p className="text-center text-sm text-[#EAE0D5]/70">
           נבנה באהבה ❤️ עבור קהילת הקפה · Barista Mate
         </p>

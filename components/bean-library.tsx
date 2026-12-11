@@ -1,7 +1,7 @@
 
 "use client";
 
-import { BookOpen, Trash2, PlusCircle, Pencil, Coffee, Filter, X, Share2, Star, Target, Image as ImageIcon, MoreVertical, Search, ChevronDown, Sparkles } from "lucide-react";
+import { BookOpen, Trash2, PlusCircle, Pencil, Coffee, Filter, X, Share2, Star, Target, Image as ImageIcon, MoreVertical, Search, ChevronDown, Sparkles, Calculator } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -83,6 +83,8 @@ interface BeanLibraryProps {
   managedByParent?: boolean;
   sharedBeans?: SavedBean[];
   sharedGeneralSettings?: GeneralSettings;
+  onNavigateToDialIn?: () => void;
+  externalAddBeanTrigger?: number;
 }
 
 const sortBeansByRoasterAndName = (list: SavedBean[]) => {
@@ -104,6 +106,8 @@ export function BeanLibrary({
   managedByParent = false,
   sharedBeans,
   sharedGeneralSettings,
+  onNavigateToDialIn,
+  externalAddBeanTrigger = 0,
 }: BeanLibraryProps = {}) {
   const [beans, setBeans] = useState<SavedBean[]>([]);
   const [filteredBeans, setFilteredBeans] = useState<SavedBean[]>([]);
@@ -125,6 +129,14 @@ export function BeanLibrary({
   
   const [activeBeanId, setActiveBeanId] = useState<string | null>(null);
   const [activeOpenedDate, setActiveOpenedDate] = useState<string>("");
+  const defaultGrinderName = sharedGeneralSettings?.grinderName || "";
+
+  useEffect(() => {
+    if (externalAddBeanTrigger > 0) {
+      setEditingBean(null);
+      setAddBeanOpen(true);
+    }
+  }, [externalAddBeanTrigger]);
 
   const hasActiveFilter =
     searchQuery.trim().length > 0 ||
@@ -338,11 +350,16 @@ export function BeanLibrary({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [beans, activeBeanId]);
 
+  const defaultAutoExpand = otherBeans.length <= 5;
+
   const toggleRoaster = (roasteryName: string) => {
-    setExpandedRoasters((prev) => ({
-      ...prev,
-      [roasteryName]: !prev[roasteryName],
-    }));
+    setExpandedRoasters((prev) => {
+      const current = prev[roasteryName] ?? defaultAutoExpand;
+      return {
+        ...prev,
+        [roasteryName]: !current,
+      };
+    });
   };
 
   const toggleBeanDetails = (beanId: string) => {
@@ -405,7 +422,18 @@ export function BeanLibrary({
       return (
         <div key={bean.id} className="border-t border-[#3E2C22] pt-3 first:border-0 first:pt-0">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => toggleBeanDetails(bean.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  toggleBeanDetails(bean.id);
+                }
+              }}
+              className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C67C4E]"
+            >
               {bean.imageUrl ? (
                 <div className="w-12 h-12 rounded-md overflow-hidden flex-shrink-0 border border-[#C67C4E]/20">
                   <img src={bean.imageUrl} alt={bean.beanName} className="w-full h-full object-cover" loading="lazy" />
@@ -425,6 +453,7 @@ export function BeanLibrary({
                       className="bg-[#C67C4E]/20 text-[#E6D2B5] border-[#C67C4E]/40 font-medium text-[11px] px-1.5 py-0"
                     >
                       טחינה: {bean.grindSetting}
+                      {(bean.grinderName || defaultGrinderName) ? ` · ${bean.grinderName || defaultGrinderName}` : ''}
                     </Badge>
                   )}
                   {bean.rating != null && (
@@ -446,7 +475,7 @@ export function BeanLibrary({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 px-2.5 text-[#C67C4E] border-[#C67C4E]/30 hover:bg-[#C67C4E]/10 text-xs shadow-none"
+                className="h-9 px-3 text-[#C67C4E] border-[#C67C4E]/30 hover:bg-[#C67C4E]/10 text-xs shadow-none"
                 onClick={() => handleSetActive(bean.id)}
               >
                 הגדר כפעיל
@@ -454,7 +483,7 @@ export function BeanLibrary({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7 text-[#EAE0D5]/70 hover:text-[#E6D2B5]"
+                className="h-9 w-9 text-[#EAE0D5]/70 hover:text-[#E6D2B5]"
                 onClick={() => toggleBeanDetails(bean.id)}
                 aria-label={isDetailsOpen ? "הסתר פרטים" : "הצג פרטים"}
                 title={isDetailsOpen ? "הסתר פרטים" : "הצג פרטים"}
@@ -466,7 +495,7 @@ export function BeanLibrary({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-7 w-7 text-[#EAE0D5]/60 hover:text-[#EAE0D5]"
+                    className="h-9 w-9 text-[#EAE0D5]/60 hover:text-[#EAE0D5]"
                     aria-label="אפשרויות נוספות"
                   >
                     <MoreVertical className="h-4 w-4" />
@@ -542,7 +571,7 @@ export function BeanLibrary({
     return (
       <div className="space-y-3">
         {sortedGroups.map(([roasteryName, beansInGroup]) => {
-          const isOpen = hasActiveFilter ? true : !!expandedRoasters[roasteryName];
+          const isOpen = hasActiveFilter ? true : (expandedRoasters[roasteryName] ?? defaultAutoExpand);
           const countLabel = beansInGroup.length === 1 ? "פול 1" : `${beansInGroup.length} פולים`;
 
           return (
@@ -622,11 +651,9 @@ export function BeanLibrary({
                             <div className="flex flex-wrap items-center gap-2 mb-1">
                               <p className="font-semibold text-[#E6D2B5] truncate max-w-full text-lg sm:text-2xl">{bean.beanName}</p>
                               <Badge
-                                className="bg-[#C67C4E] hover:bg-red-500 text-white select-none whitespace-nowrap cursor-pointer transition-colors text-xs shrink-0"
-                                onClick={() => handleSetActive(null)}
-                                title="לחץ כדי להסיר פול פעיל"
+                                className="bg-[#C67C4E] text-white select-none whitespace-nowrap text-xs shrink-0"
                               >
-                                <Target className="h-3 w-3 mr-1" /> פעיל כרגע
+                                <Target className="h-3 w-3 ml-1" /> פעיל כרגע
                               </Badge>
                             </div>
                           </div>
@@ -680,13 +707,14 @@ export function BeanLibrary({
                           })()}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-4">
+                        <div className="flex flex-wrap items-center gap-3">
                           {bean.grindSetting && (
                             <Badge
                               variant="secondary"
                               className="bg-[#C67C4E]/20 text-[#E6D2B5] border-[#C67C4E]/40 font-medium"
                             >
                               טחינה: {bean.grindSetting}
+                              {(bean.grinderName || defaultGrinderName) ? ` · ${bean.grinderName || defaultGrinderName}` : ''}
                             </Badge>
                           )}
                           {bean.roastLevel && (
@@ -695,7 +723,29 @@ export function BeanLibrary({
                               <RoastRatingInput rating={bean.roastLevel} onRatingChange={() => {}} disabled />
                             </div>
                           )}
+                          {onNavigateToDialIn && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={onNavigateToDialIn}
+                              className="h-8 bg-[#C67C4E] text-white hover:bg-[#C67C4E]/90 text-xs font-semibold"
+                            >
+                              <Calculator className="h-3.5 w-3.5 ml-1.5" />
+                              כייל עכשיו
+                            </Button>
+                          )}
                         </div>
+                        {bean.bestRecipe && (
+                          <div className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-950/25 px-2.5 py-1 text-xs text-amber-200 mt-2">
+                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400 shrink-0" />
+                            <span className="font-medium">מתכון מנצח:</span>
+                            {bean.bestRecipe.grindSetting && <span>טחינה {bean.bestRecipe.grindSetting}</span>}
+                            {bean.bestRecipe.dose && bean.bestRecipe.yieldGrams && (
+                              <span dir="ltr">· {bean.bestRecipe.dose}g→{bean.bestRecipe.yieldGrams}g</span>
+                            )}
+                            {bean.bestRecipe.time && <span dir="ltr">· {bean.bestRecipe.time}s</span>}
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex gap-1 flex-shrink-0 flex-wrap justify-end items-center">
@@ -731,6 +781,14 @@ export function BeanLibrary({
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="bg-[#1F1712] border-[#3E2C22] text-[#EAE0D5]">
+                            <DropdownMenuItem
+                              onClick={() => handleSetActive(null)}
+                              aria-label="הסר מפעיל"
+                              className="cursor-pointer focus:bg-[#3E2C22] focus:text-[#EAE0D5]"
+                            >
+                              <X className="h-4 w-4 ml-2" />
+                              <span>הסר מפעיל</span>
+                            </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => handleEdit(bean)}
                               aria-label="ערוך"

@@ -50,7 +50,7 @@ barista-mate/
 │   ├── bean-suggestions.tsx    # Recommendation engine matching user tastes against global beans
 │   ├── coffee-passport.tsx     # "Caffeine Index" stats card with Web Share API integration
 │   ├── community-spotlight.tsx # Randomized community bean discovery feed with in-memory caching
-│   ├── dashboard.tsx           # Main application shell with header, tabs, and real-time listeners
+│   ├── dashboard.tsx           # Main application shell with header, single-slot banner queue, mobile bottom nav, tabs, and real-time listeners
 │   ├── empty-state.tsx         # Reusable fallback placeholder for empty views
 │   ├── error-boundary.tsx      # React error boundary catching client runtime crashes
 │   ├── feature-announcement.tsx# Modal highlighting recent feature updates to users
@@ -104,14 +104,15 @@ barista-mate/
 - **`SavedBean`**: Represents a coffee bag in a user's collection:
   - `id`: Firestore auto-generated document ID.
   - `roasterName`, `beanName`: Identifiers.
-  - `grindSetting`: String notation (e.g., `"1.2"` or `"15"`).
+  - `grindSetting`, `grinderName`: Grinder setting notation (e.g., `"1.2"` or `"15"`) and optional grinder model context.
   - `roastLevel`: `1 | 2 | 3 | 4 | 5`.
   - `flavorTags`: Array of strings (from predefined Hebrew tags: `"שוקולדי"`, `"פירותי"`, etc.).
   - `pricePaid`, `bagWeightGrams`, `pricePerKilo`: Unit economics calculations.
   - `imageUrl`: Public HTTPS URL pointing to Firebase Storage.
   - `rating`: Float `0.5 - 5.0` (supports half stars).
   - `openedDate`: ISO date string (`YYYY-MM-DD`).
-- **`DialInRecord`**: Shot telemetry record (`drinkType`, `roastLevel`, `time`, `targetTime`, `feedback`, `advice`, `grindSetting`, `dose`, `yieldGrams`, `tasteFeedback`, `beanId`).
+  - `bestRecipe`: Optional pinned winning shot (`drinkType`, `grindSetting`, `grinderName`, `dose`, `yieldGrams`, `time`).
+- **`DialInRecord`**: Shot telemetry record (`drinkType`, `roastLevel`, `time`, `targetTime`, `feedback`, `advice`, `grindSetting`, `grinderName`, `dose`, `yieldGrams`, `tasteFeedback`, `beanId`).
 - **`MaintenanceDates`**: Machine maintenance dates (`lastGroupHeadCleaning`, `lastBackflush`, `lastDescaling`, `waterFilterLastChanged`).
 - **`GeneralSettings`**: Machine & grinder metadata and spotlight reference (`machineName`, `grinderName`, `activeBeanId`, `activeBeanOpenedDate`).
 

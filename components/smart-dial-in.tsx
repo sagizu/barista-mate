@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Calculator, BookMarked, Timer, Square, Target, Check, Share2, Thermometer, RotateCcw } from "lucide-react";
+import { Calculator, BookMarked, Timer, Square, Target, Check, Share2, Thermometer, RotateCcw, Star } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,27 +51,56 @@ const translateDrinkType = (type: DrinkType) => {
 
 interface SmartDialInProps {
     activeBean?: SavedBean | null;
+    grinderName?: string;
+    machineName?: string;
     isDemo?: boolean;
 }
 
-export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {}) {
-    const [drinkType, setDrinkType] = useState<DrinkType | null>(null);
+export function SmartDialIn({ activeBean, grinderName, machineName, isDemo = false }: SmartDialInProps = {}) {
+    const [drinkType, setDrinkType] = useState<DrinkType | null>(
+        activeBean?.bestRecipe?.drinkType || null
+    );
     const [roastLevel, setRoastLevel] = useState<number>(activeBean?.roastLevel || 0);
-    const [grindInput, setGrindInput] = useState<string>(activeBean?.grindSetting || "");
+    const [grindInput, setGrindInput] = useState<string>(
+        activeBean?.bestRecipe?.grindSetting || activeBean?.grindSetting || ""
+    );
     const [grindSaved, setGrindSaved] = useState(false);
-    const [doseGrams, setDoseGrams] = useState<string>(activeBean?.dose ? String(activeBean.dose) : "");
-    const [yieldGrams, setYieldGrams] = useState<string>("");
+    const [bestRecipeSaved, setBestRecipeSaved] = useState(false);
+    const [doseGrams, setDoseGrams] = useState<string>(
+        activeBean?.bestRecipe?.dose
+            ? String(activeBean.bestRecipe.dose)
+            : activeBean?.dose
+            ? String(activeBean.dose)
+            : ""
+    );
+    const [yieldGrams, setYieldGrams] = useState<string>(
+        activeBean?.bestRecipe?.yieldGrams ? String(activeBean.bestRecipe.yieldGrams) : ""
+    );
     const [manualTimeInput, setManualTimeInput] = useState<string>("");
     const [tasteFeedback, setTasteFeedback] = useState<TasteFeedback | null>(null);
     const [recentShots, setRecentShots] = useState<DialInRecord[]>([]);
+    const currentShotHistoryIdRef = useRef<string | null>(null);
+    const effectiveGrinder = activeBean?.grinderName || grinderName || "";
 
     useEffect(() => {
         if (activeBean) {
             if (activeBean.roastLevel) {
                 setRoastLevel(activeBean.roastLevel);
             }
-            setGrindInput(activeBean.grindSetting || "");
-            setDoseGrams(activeBean.dose ? String(activeBean.dose) : "");
+            if (activeBean.bestRecipe?.drinkType) {
+                setDrinkType(activeBean.bestRecipe.drinkType);
+            }
+            setGrindInput(activeBean.bestRecipe?.grindSetting || activeBean.grindSetting || "");
+            setDoseGrams(
+                activeBean.bestRecipe?.dose
+                    ? String(activeBean.bestRecipe.dose)
+                    : activeBean.dose
+                    ? String(activeBean.dose)
+                    : ""
+            );
+            setYieldGrams(
+                activeBean.bestRecipe?.yieldGrams ? String(activeBean.bestRecipe.yieldGrams) : ""
+            );
         }
     }, [activeBean]);
   
@@ -100,7 +129,15 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
                     const lastShotRef = doc(db, 'users', auth.currentUser.uid, 'lastShot', 'current');
                     const docSnap = await getDoc(lastShotRef);
                     if (docSnap.exists()) {
-                        setLastShot(docSnap.data());
+                        const data = docSnap.data();
+                        setLastShot(data);
+                        // Pre-fill returning user's last drink & roast for 1-tap morning readiness
+                        if (data?.drinkType) {
+                            setDrinkType((prev) => prev || (data.drinkType as DrinkType));
+                        }
+                        if (data?.roastLevel) {
+                            setRoastLevel((prev) => (prev > 0 ? prev : Number(data.roastLevel)));
+                        }
                     }
                 } catch (err) {
                     console.error("Failed to fetch last shot:", err);
@@ -137,7 +174,7 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
     if (!selectedTaste) {
       setTasteFeedback(null);
     }
-    const newShot: Omit<DialInRecord, 'createdAt'> = {
+    const newShot: Omit<DialInRecord, 'createdAt' | 'id'> = {
         drinkType,
         roastLevel,
         time: finalTime,
@@ -145,20 +182,46 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
         feedback: res.feedback,
         advice: res.advice,
         ...(trimmedGrind ? { grindSetting: trimmedGrind } : {}),
+        ...(effectiveGrinder ? { grinderName: effectiveGrinder } : {}),
         ...(parsedDoseVal && parsedDoseVal > 0 ? { dose: parsedDoseVal } : {}),
         ...(parsedYieldVal && parsedYieldVal > 0 ? { yieldGrams: parsedYieldVal } : {}),
         ...(selectedTaste ? { tasteFeedback: selectedTaste } : {}),
         ...(activeBean?.id ? { beanId: activeBean.id } : {}),
     };
+    const isTasteUpdate = Boolean(selectedTaste);
+    if (!isTasteUpdate) {
+      currentShotHistoryIdRef.current = null;
+      setBestRecipeSaved(false);
+    }
     if (!isDemo) {
-      Promise.resolve(saveLastShot(newShot)).catch((err) => {
-        console.error("Failed to save last shot:", err);
+      const existingId = isTasteUpdate ? currentShotHistoryIdRef.current : null;
+      const savePromise = existingId
+        ? saveLastShot(newShot, existingId)
+        : saveLastShot(newShot);
+      Promise.resolve(savePromise)
+        .then((savedId) => {
+          if (typeof savedId === 'string' && savedId) {
+            currentShotHistoryIdRef.current = savedId;
+          }
+        })
+        .catch((err) => {
+          console.error("Failed to save last shot:", err);
+        });
+      setRecentShots((prev) => {
+        const entry: DialInRecord = {
+          ...newShot,
+          ...(existingId ? { id: existingId } : {}),
+          createdAt: new Date().toISOString(),
+        };
+        if (isTasteUpdate && prev.length > 0) {
+          return [entry, ...prev.slice(1)];
+        }
+        return [entry, ...prev].slice(0, 5);
       });
-      setRecentShots((prev) => [{ ...newShot, createdAt: new Date().toISOString() }, ...prev].slice(0, 5));
     }
     trackEvent('dial_in_completed', { drink_type: drinkType, feedback: res.feedback });
     setLastShot(newShot);
-  }, [drinkType, roastLevel, isDemo, doseGrams, yieldGrams, grindInput, activeBean]);
+  }, [drinkType, roastLevel, isDemo, doseGrams, yieldGrams, grindInput, activeBean, effectiveGrinder]);
 
   const handleTimerToggle = useCallback(() => {
     if (isTimerRunning) {
@@ -221,6 +284,7 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
       const parsedDoseVal = doseGrams ? parseFloat(doseGrams) : undefined;
       await updateBean(activeBean.id, {
         grindSetting: grindInput.trim() || null,
+        ...(effectiveGrinder ? { grinderName: effectiveGrinder } : {}),
         ...(parsedDoseVal && parsedDoseVal > 0 ? { dose: parsedDoseVal } : {}),
       });
       setGrindSaved(true);
@@ -229,6 +293,33 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
     } catch (err) {
       console.error("Failed to update active bean grind:", err);
       showToast("שגיאה בעדכון הפול הפעיל", "error");
+    }
+  };
+
+  const handleSaveBestRecipe = async () => {
+    if (!activeBean?.id || !result || !drinkType) return;
+    try {
+      const parsedDoseVal = doseGrams ? parseFloat(doseGrams) : undefined;
+      const parsedYieldVal = yieldGrams ? parseFloat(yieldGrams) : undefined;
+      const trimmedGrind = grindInput.trim() || activeBean.grindSetting || null;
+      await updateBean(activeBean.id, {
+        grindSetting: trimmedGrind,
+        ...(effectiveGrinder ? { grinderName: effectiveGrinder } : {}),
+        ...(parsedDoseVal && parsedDoseVal > 0 ? { dose: parsedDoseVal } : {}),
+        bestRecipe: {
+          drinkType,
+          grindSetting: trimmedGrind,
+          grinderName: effectiveGrinder || null,
+          dose: parsedDoseVal && parsedDoseVal > 0 ? parsedDoseVal : null,
+          yieldGrams: parsedYieldVal && parsedYieldVal > 0 ? parsedYieldVal : null,
+          time: Number(result.actualTime.toFixed(1)),
+        },
+      });
+      setBestRecipeSaved(true);
+      showToast("המתכון המנצח נשמר לפול הפעיל ⭐", "success");
+    } catch (err) {
+      console.error("Failed to save best recipe:", err);
+      showToast("שגיאה בשמירת המתכון המנצח", "error");
     }
   };
 
@@ -333,9 +424,11 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
                 <Target className="h-3.5 w-3.5 text-[#C67C4E]" />
                 פול פעיל: {activeBean.roasterName} · {activeBean.beanName}
               </span>
-              {activeBean.grindSetting && (
-                <span className="text-[#EAE0D5]/80">טחינה נוכחית: {activeBean.grindSetting}</span>
-              )}
+              <span className="text-[#EAE0D5]/85">
+                {activeBean.grindSetting ? `טחינה: ${activeBean.grindSetting}` : ''}
+                {effectiveGrinder ? `${activeBean.grindSetting ? ' · ' : ''}${effectiveGrinder}` : ''}
+                {machineName && !activeBean.grindSetting && !effectiveGrinder ? machineName : ''}
+              </span>
             </div>
           )}
           {lastShot && (
@@ -373,6 +466,7 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
               <Input
                 id="dial-dose"
                 type="number"
+                inputMode="decimal"
                 step="0.1"
                 placeholder="למשל 18"
                 value={doseGrams}
@@ -385,6 +479,7 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
               <Input
                 id="dial-yield"
                 type="number"
+                inputMode="decimal"
                 step="0.1"
                 placeholder="למשל 36"
                 value={yieldGrams}
@@ -588,6 +683,19 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
                 </div>
               )}
               <div className="flex flex-wrap justify-center gap-2 pt-2">
+                {activeBean && (result.feedback === 'perfect' || tasteFeedback === 'balanced') && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleSaveBestRecipe}
+                    disabled={bestRecipeSaved}
+                    className="border-amber-500/50 bg-amber-950/30 text-amber-200 hover:bg-amber-900/40"
+                  >
+                    <Star className="h-4 w-4 ml-1.5 text-amber-400" />
+                    {bestRecipeSaved ? 'נשמר כמתכון מנצח!' : 'שמור כמתכון מנצח'}
+                  </Button>
+                )}
                 {result.feedback === 'perfect' && (
                   <Button
                     type="button"
@@ -618,17 +726,36 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
                 {activeBean ? `היסטוריית חליטות (${activeBean.beanName})` : 'חליטות אחרונות'}
               </p>
               <div className="flex flex-wrap gap-2">
-                {recentShots.map((shot, i) => (
-                  <span
-                    key={i}
-                    className="rounded-lg border border-[#3E2C22] bg-[#0f0a08]/60 px-2.5 py-1 text-xs text-[#EAE0D5]/80"
-                  >
-                    {translateDrinkType(shot.drinkType)} · {Number(shot.time).toFixed(1)}s
-                    {shot.grindSetting ? ` · טחינה ${shot.grindSetting}` : ''}
-                    {shot.dose && shot.yieldGrams ? ` · ${shot.dose}g→${shot.yieldGrams}g` : ''}
-                    {shot.tasteFeedback === 'balanced' ? ' · מאוזן ✨' : shot.tasteFeedback === 'sour' ? ' · חמוץ' : shot.tasteFeedback === 'bitter' ? ' · מר' : shot.tasteFeedback === 'channeling' ? " · צ'אנלינג" : ''}
-                  </span>
-                ))}
+                {recentShots.map((shot, i) => {
+                  const prevShot = recentShots[i + 1];
+                  const timeDelta =
+                    prevShot && typeof prevShot.time === 'number'
+                      ? Number((Number(shot.time) - Number(prevShot.time)).toFixed(1))
+                      : null;
+                  return (
+                    <span
+                      key={shot.id || i}
+                      className="rounded-lg border border-[#3E2C22] bg-[#0f0a08]/60 px-2.5 py-1 text-xs text-[#EAE0D5]/80"
+                    >
+                      {translateDrinkType(shot.drinkType)} · {Number(shot.time).toFixed(1)}s
+                      {timeDelta !== null && timeDelta !== 0 && (
+                        <span
+                          dir="ltr"
+                          className={cn(
+                            "inline-block mr-1 font-semibold",
+                            timeDelta > 0 ? "text-amber-300" : "text-sky-300"
+                          )}
+                        >
+                          ({timeDelta > 0 ? `+${timeDelta}s` : `${timeDelta}s`})
+                        </span>
+                      )}
+                      {shot.grindSetting ? ` · טחינה ${shot.grindSetting}` : ''}
+                      {shot.grinderName ? ` (${shot.grinderName})` : ''}
+                      {shot.dose && shot.yieldGrams ? ` · ${shot.dose}g→${shot.yieldGrams}g` : ''}
+                      {shot.tasteFeedback === 'balanced' ? ' · מאוזן ✨' : shot.tasteFeedback === 'sour' ? ' · חמוץ' : shot.tasteFeedback === 'bitter' ? ' · מר' : shot.tasteFeedback === 'channeling' ? " · צ'אנלינג" : ''}
+                    </span>
+                  );
+                })}
               </div>
             </div>
           )}
