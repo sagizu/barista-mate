@@ -24,6 +24,40 @@ const baseTimes: Record<DrinkType, number> = {
   lungo: 34,
 };
 
+const baseRatios: Record<DrinkType, number> = {
+  ristretto: 1.5,
+  espresso: 2,
+  lungo: 3,
+};
+
+export interface RecipeGuidance {
+  targetTime: number;
+  targetRatio: number;
+  recommendedTemp: string;
+  recommendedYield?: number;
+}
+
+export function getRecipeGuidance(
+  drinkType: DrinkType,
+  roastLevel: number,
+  dose?: number
+): RecipeGuidance {
+  const clampedRoast = Math.min(5, Math.max(1, roastLevel));
+  const targetTime = Math.max(20, baseTimes[drinkType] + (3 - clampedRoast) * 2);
+  const targetRatio = baseRatios[drinkType];
+  const recommendedTemp =
+    clampedRoast <= 2 ? "93–94°C" : clampedRoast === 3 ? "91–93°C" : "88–90°C";
+  const recommendedYield =
+    dose && dose > 0 ? Math.round(dose * targetRatio) : undefined;
+
+  return {
+    targetTime,
+    targetRatio,
+    recommendedTemp,
+    ...(recommendedYield !== undefined ? { recommendedYield } : {}),
+  };
+}
+
 export function calculateSmartDialIn(
   drinkType: DrinkType,
   roastLevel: number, // 1-5 scale

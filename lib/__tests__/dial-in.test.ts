@@ -1,5 +1,5 @@
 
-import { calculateSmartDialIn, DrinkType } from "../dial-in";
+import { calculateSmartDialIn, getRecipeGuidance, DrinkType } from "../dial-in";
 
 describe("calculateSmartDialIn", () => {
   // Test cases for Ristretto
@@ -103,6 +103,29 @@ describe("calculateSmartDialIn", () => {
             const result = calculateSmartDialIn("espresso", 3, 28, { taste: "channeling" });
             expect(result.feedback).toBe("bad");
             expect(result.advice).toContain("WDT");
+        });
+    });
+
+    describe("getRecipeGuidance", () => {
+        it("returns hotter water temp and longer target time for light roast espresso", () => {
+            const g = getRecipeGuidance("espresso", 1, 18);
+            expect(g.targetTime).toBe(32);
+            expect(g.recommendedTemp).toBe("93–94°C");
+            expect(g.recommendedYield).toBe(36);
+        });
+
+        it("returns cooler water temp and 1:1.5 yield for dark roast ristretto", () => {
+            const g = getRecipeGuidance("ristretto", 5, 18);
+            expect(g.targetTime).toBe(20);
+            expect(g.recommendedTemp).toBe("88–90°C");
+            expect(g.recommendedYield).toBe(27);
+        });
+
+        it("omits recommendedYield when dose is not provided", () => {
+            const g = getRecipeGuidance("lungo", 3);
+            expect(g.targetTime).toBe(34);
+            expect(g.recommendedTemp).toBe("91–93°C");
+            expect(g.recommendedYield).toBeUndefined();
         });
     });
 });

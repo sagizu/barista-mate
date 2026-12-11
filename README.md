@@ -19,8 +19,8 @@ A professional Progressive Web App (PWA) designed to manage and perfect your hom
 
 ### 3. Smart Dial-In Calculator
 - **Visual Drink Selection**: Choose your drink (Ristretto, Espresso, Lungo) with clear visual icons and ratios.
-- **Dynamic Target Time**: The app calculates the ideal extraction time based on your selected drink and roast level.
-- **Smart Stopwatch**: A simple one-click stopwatch to time your extraction. The calculation is automatically triggered when you stop the timer.
+- **Dynamic Target Time & Recipe Guidance**: The app calculates ideal extraction time, recommended water temperature by roast level, and 1-tap target yield based on your selected drink, roast level, and dose.
+- **Smart Stopwatch & Live Target Bar**: One-click or Spacebar stopwatch with a live color-coded target zone progress bar; calculation is automatically triggered when you stop the timer.
 - **Traffic Light Feedback**: Get instant, color-coded feedback (Perfect, Good, Bad) on your shot's accuracy.
 - **Grind Adjustment Guidance**: The app suggests whether to grind finer or coarser based on the shot time vs. the target.
 - **Last Shot Display**: The calculator now displays the details of the last shot, providing a quick reference for your previous extraction.
@@ -71,7 +71,7 @@ A professional Progressive Web App (PWA) designed to manage and perfect your hom
 - **Smart Dial-In Tests**: Comprehensive tests covering dial-in calculation accuracy, feedback logic, and UI state management.
 - **Maintenance Log Tests**: Tests for rendering tasks, handling overdue status, and user-configurable frequencies.
 - **Run Tests**: `npm test`
-- **All tests pass** with 77 passing tests across 14 test files covering core functionality, coffee dial-in math, API security, OG share rendering, guest conversion, and UI reliability.
+- **All tests pass** with 81 passing tests across 14 test files covering core functionality, coffee dial-in math & recipe guidance, API security, OG share rendering, guest conversion, and UI reliability.
 
 ##  Roadmap
 1.  **Full User Authentication**: **✓ Done!** Google sign-in and anonymous login are now implemented.

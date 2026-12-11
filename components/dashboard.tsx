@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { Coffee, Settings, User, LogOut, MessageSquare, Award } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { db } from '../firebase-config';
@@ -47,13 +48,20 @@ import { HybridDateInput } from "@/components/hybrid-date-input";
 import type { SavedBean, GeneralSettings } from "@/lib/types";
 import { auth } from "@/firebase-config";
 import { deleteUserData } from '@/lib/user-service';
-import { FeedbackForm } from "./feedback-form";
 import { PwaInstallBanner } from "./pwa-install-banner";
 import { GuestUpgradeBanner } from "./guest-upgrade-banner";
 import { OnboardingChecklist } from "./onboarding-checklist";
-import { CoffeePassport } from "./coffee-passport";
 import { showToast } from "@/lib/toast";
 import { upgradeGuestToGoogle } from "@/lib/auth";
+
+const FeedbackForm = dynamic(
+  () => import("./feedback-form").then((mod) => mod.FeedbackForm),
+  { ssr: false }
+);
+const CoffeePassport = dynamic(
+  () => import("./coffee-passport").then((mod) => mod.CoffeePassport),
+  { ssr: false }
+);
 
 function FeedbackTriggerButton({
   feedbackSent,
@@ -536,7 +544,7 @@ return (
         </AlertDialogContent>
       </AlertDialog>
 
-      <main className="flex-1 w-full container mx-auto px-4 py-8 max-w-7xl">
+      <main id="main-content" className="flex-1 w-full container mx-auto px-4 py-8 max-w-7xl">
         <PwaInstallBanner />
         <GuestUpgradeBanner beanCount={beans.length} />
         {beansLoaded && userData !== null && !(beans.length > 0 && hasDialIn && (Boolean(userData?.pushToken) || (Array.isArray(userData?.pushTokens) && userData.pushTokens.length > 0))) && (

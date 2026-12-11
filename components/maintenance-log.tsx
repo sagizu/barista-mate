@@ -124,8 +124,12 @@ export function MaintenanceLog({
     setLoading(false);
   }, [sharedDates]);
 
+  const isParentManaged = Boolean(
+    managedByParent || (sharedDates !== undefined && sharedUserData !== undefined)
+  );
+
   useEffect(() => {
-    if (managedByParent || (sharedDates !== undefined && sharedUserData !== undefined)) {
+    if (isParentManaged) {
       return;
     }
 
@@ -197,7 +201,7 @@ export function MaintenanceLog({
       unsubUser();
       unsubMaintenance();
     };
-  }, [sharedDates !== undefined, sharedUserData !== undefined]);
+  }, [isParentManaged]);
 
   const handleDateChange = (key: keyof MaintenanceDates, value: string) => {
     setDates((prev) => ({ ...prev, [key]: value })); // Optimistic update

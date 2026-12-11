@@ -191,4 +191,23 @@ describe('SmartDialIn', () => {
       });
     });
   });
+
+  test('displays recipe guidance with recommended temp and 1-tap yield fill', async () => {
+    const user = userEvent.setup();
+    render(<SmartDialIn />);
+
+    await user.click(screen.getByRole('button', { name: /אספרסו/i }));
+    const roastStars = screen.getAllByRole('radio');
+    await user.click(roastStars[0]); // light roast (1) -> 32s, 93–94°C
+
+    const doseInput = screen.getByLabelText(/מנת קפה/i);
+    await user.type(doseInput, '18');
+
+    expect(screen.getByText('32s')).toBeInTheDocument();
+    expect(screen.getByText('93–94°C')).toBeInTheDocument();
+    expect(screen.getByText('36g')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'מלא' }));
+    expect(screen.getByLabelText(/משקל משקה/i)).toHaveValue(36);
+  });
 });

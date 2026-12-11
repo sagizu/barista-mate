@@ -2,11 +2,11 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Calculator, BookMarked, Timer, Play, Square, Target, Check, Share2 } from "lucide-react";
+import { Calculator, BookMarked, Timer, Square, Target, Check, Share2, Thermometer, RotateCcw } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { calculateSmartDialIn, type DialInResult, type DrinkType, type TasteFeedback } from "@/lib/dial-in";
+import { calculateSmartDialIn, getRecipeGuidance, type DialInResult, type DrinkType, type TasteFeedback } from "@/lib/dial-in";
 import { saveLastShot, updateBean, getRecentShots } from "@/lib/firestore";
 import { trackEvent } from "@/lib/analytics";
 import { showToast } from "@/lib/toast";
@@ -160,7 +160,7 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
     setLastShot(newShot);
   }, [drinkType, roastLevel, isDemo, doseGrams, yieldGrams, grindInput, activeBean]);
 
-  const handleTimerToggle = () => {
+  const handleTimerToggle = useCallback(() => {
     if (isTimerRunning) {
       if (timerRef.current) {
         clearInterval(timerRef.current);
@@ -186,6 +186,18 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
         }
       }, 100);
     }
+  }, [isTimerRunning, timer, handleCalculate]);
+
+  const handleResetTimer = () => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    startTimeRef.current = null;
+    setIsTimerRunning(false);
+    setTimer(0);
+    setResult(null);
+    setTasteFeedback(null);
   };
 
   const handleSaveToLibrary = async () => {
@@ -262,7 +274,45 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
     setBeanForDialog(null);
   };
 
-  const isReady = drinkType && roastLevel > 0;
+  const isReady = Boolean(drinkType && roastLevel > 0);
+  const recipeGuidance =
+    drinkType && roastLevel > 0
+      ? getRecipeGuidance(drinkType, roastLevel, parsedDose > 0 ? parsedDose : undefined)
+      : null;
+
+  useEffect(() => {
+    if (!isReady || addBeanOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      const tagName = target?.tagName;
+      if (
+        tagName === 'INPUT' ||
+        tagName === 'TEXTAREA' ||
+        tagName === 'SELECT' ||
+        tagName === 'BUTTON' ||
+        target?.isContentEditable ||
+        target?.getAttribute('role') === 'radio'
+      ) {
+        return;
+      }
+      e.preventDefault();
+      handleTimerToggle();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isReady, addBeanOpen, handleTimerToggle]);
+
+  const targetProgressPercent = recipeGuidance
+    ? Math.min(100, (timer / (recipeGuidance.targetTime * 1.25)) * 100)
+    : 0;
+  const progressBarColor = !recipeGuidance
+    ? "bg-[#C67C4E]"
+    : timer >= recipeGuidance.targetTime * 0.92 && timer <= recipeGuidance.targetTime * 1.08
+    ? "bg-emerald-500"
+    : timer > recipeGuidance.targetTime * 1.15
+    ? "bg-red-500"
+    : "bg-[#C67C4E]";
   
   return (
     <>
@@ -349,17 +399,95 @@ export function SmartDialIn({ activeBean, isDemo = false }: SmartDialInProps = {
             </p>
           )}
           
+          {recipeGuidance && (
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-lg border border-[#3E2C22] bg-[#1F1712]/80 px-3 py-2 text-xs text-[#E6D2B5]">
+              <span className="inline-flex items-center gap-1">
+                <Target className="h-3.5 w-3.5 text-[#C67C4E]" />
+                יעד: <strong dir="ltr">{recipeGuidance.targetTime}s</strong>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Thermometer className="h-3.5 w-3.5 text-[#C67C4E]" />
+                טמפרטורה: <strong dir="ltr">{recipeGuidance.recommendedTemp}</strong>
+              </span>
+              {recipeGuidance.recommendedYield !== undefined && (
+                <span className="inline-flex items-center gap-1.5">
+                  משקה מומלץ: <strong dir="ltr">{recipeGuidance.recommendedYield}g</strong>
+                  {yieldGrams !== String(recipeGuidance.recommendedYield) && (
+                    <button
+                      type="button"
+                      onClick={() => setYieldGrams(String(recipeGuidance.recommendedYield))}
+                      className="rounded bg-[#C67C4E]/20 px-1.5 py-0.5 text-[11px] font-semibold text-[#C67C4E] hover:bg-[#C67C4E]/30 transition-colors"
+                    >
+                      מלא
+                    </button>
+                  )}
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="text-center space-y-3">
-            <Button onClick={handleTimerToggle} disabled={!isReady} size="lg" className="h-24 w-24 rounded-full flex-col gap-1 shadow-lg">
-              {isTimerRunning ? <Square className="h-8 w-8" /> : <Timer className="h-8 w-8" />}
-              <span>{isTimerRunning ? 'עצור' : 'התחל'}</span>
-            </Button>
-            {!isReady && (
+            <div className="flex items-center justify-center gap-3">
+              <Button
+                onClick={handleTimerToggle}
+                disabled={!isReady}
+                size="lg"
+                aria-label={isTimerRunning ? 'עצור טיימר חליטה' : 'התחל טיימר חליטה'}
+                className="h-24 w-24 rounded-full flex-col gap-1 shadow-lg"
+              >
+                {isTimerRunning ? <Square className="h-8 w-8" /> : <Timer className="h-8 w-8" />}
+                <span>{isTimerRunning ? 'עצור' : 'התחל'}</span>
+              </Button>
+              {!isTimerRunning && timer > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleResetTimer}
+                  aria-label="אפס טיימר"
+                  className="h-10 w-10 rounded-full text-[#EAE0D5]/70 hover:text-[#E6D2B5] hover:bg-[#3E2C22]/50"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+            {!isReady ? (
               <p className="text-xs text-[#EAE0D5]/70">
                 בחר סוג משקה ודרגת קלייה כדי להפעיל את הטיימר
               </p>
+            ) : (
+              <p className="text-[11px] text-[#EAE0D5]/55 hidden sm:block">
+                טיפ: אפשר ללחוץ על מקש הרווח (Space) כדי להפעיל ולעצור את הטיימר
+              </p>
             )}
-            <p className="text-5xl font-mono tabular-nums font-bold text-center text-white">{timer.toFixed(1)}s</p>
+            <p
+              aria-live="off"
+              className="text-5xl font-mono tabular-nums font-bold text-center text-white"
+            >
+              {timer.toFixed(1)}s
+            </p>
+            {recipeGuidance && (isTimerRunning || timer > 0) && (
+              <div className="max-w-xs mx-auto space-y-1">
+                <div
+                  role="progressbar"
+                  aria-label="התקדמות זמן חליטה ביחס ליעד"
+                  aria-valuenow={Number(timer.toFixed(1))}
+                  aria-valuemin={0}
+                  aria-valuemax={Math.round(recipeGuidance.targetTime * 1.25)}
+                  className="relative h-2 w-full overflow-hidden rounded-full bg-[#3E2C22]/80"
+                >
+                  <div
+                    className={cn("h-full transition-all duration-100 rounded-full", progressBarColor)}
+                    style={{ width: `${targetProgressPercent}%` }}
+                  />
+                  {/* Target time marker (at 80% of 1.25x scale) */}
+                  <div
+                    title={`יעד: ${recipeGuidance.targetTime}s`}
+                    className="absolute top-0 bottom-0 left-[80%] w-0.5 bg-[#E6D2B5]/90"
+                  />
+                </div>
+              </div>
+            )}
             <div className="flex items-center justify-center gap-2 max-w-xs mx-auto pt-1">
               <Input
                 type="number"

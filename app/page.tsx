@@ -38,7 +38,7 @@ const LandingPage = () => {
 
   return (
     <div className="flex flex-col min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#2a1d18] via-[#1a110e] to-[#0f0a08] rtl text-[#EAE0D5]">
-      <main className="flex-1 flex flex-col items-center justify-center px-4 py-10 text-center">
+      <main id="main-content" className="flex-1 flex flex-col items-center justify-center px-4 py-10 text-center">
         {/* Hero Section */}
         <section className="w-full max-w-4xl mx-auto pt-6 pb-8 md:pt-12 md:pb-10">
           <div className="flex flex-col items-center space-y-4 text-center">

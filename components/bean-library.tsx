@@ -203,8 +203,12 @@ export function BeanLibrary({
     }
   }, [sharedBeans]);
 
+  const isParentManaged = Boolean(
+    managedByParent || (sharedBeans !== undefined && sharedGeneralSettings !== undefined)
+  );
+
   useEffect(() => {
-    if (managedByParent || (sharedBeans !== undefined && sharedGeneralSettings !== undefined)) {
+    if (isParentManaged) {
       return;
     }
 
@@ -240,7 +244,7 @@ export function BeanLibrary({
        unsubscribe();
        unsubscribeUser();
     }
-  }, [sharedBeans !== undefined, sharedGeneralSettings !== undefined]);
+  }, [isParentManaged]);
 
   const handleSetActive = async (id: string | null) => {
      if (!auth.currentUser) return;

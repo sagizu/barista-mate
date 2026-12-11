@@ -94,6 +94,12 @@ export default function RootLayout({
             __html: JSON.stringify(webAppJsonLd).replace(/</g, "\\u003c"),
           }}
         />
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:right-2 focus:z-50 focus:rounded-lg focus:bg-[#C67C4E] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+        >
+          דלג לתוכן הראשי
+        </a>
         <NetworkStatusIndicator />
         <Toaster />
         <ErrorBoundary>

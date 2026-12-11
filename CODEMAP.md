@@ -61,13 +61,13 @@ barista-mate/
 │   ├── network-status-indicator.tsx # Banner warning users during network disconnection
 │   ├── roast-rating-input.tsx  # 1-5 bean roast level interactive selector
 │   ├── roaster-combobox.tsx    # Combobox combining static, private user, and global roasters
-│   ├── smart-dial-in.tsx       # Extraction calculator tab with live stopwatch and feedback
+│   ├── smart-dial-in.tsx       # Extraction calculator tab with recipe guidance, live target progress bar, Spacebar stopwatch, and feedback
 │   └── user-settings-dialog.tsx# Profile name editor, Coffee Passport, and account deletion
 ├── lib/                        # Core Utilities, Domain Logic & Firebase Services
 │   ├── auth-context.tsx        # React Context providing { user, loading } via onAuthStateChanged
 │   ├── auth.ts                 # Firebase Auth entry points (Google popup, Anonymous guest, & upgradeGuestToGoogle)
 │   ├── community-cache.ts      # Singleton cache for community beans (4-hour duration)
-│   ├── dial-in.ts              # Mathematical engine for espresso extraction calculations
+│   ├── dial-in.ts              # Mathematical engine for espresso extraction calculations & roast/drink recipe guidance
 │   ├── fcm.ts                  # Client FCM token registration and foreground message handling
 │   ├── firebase-admin.ts       # Server-side Firebase Admin initialization (Firestore & Messaging)
 │   ├── firestore.ts            # Client Firestore operations (beans, roasters, settings, feedback, TTL caches)

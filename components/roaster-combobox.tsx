@@ -145,9 +145,11 @@ export function RoasterCombobox({ value, onChange, "aria-labelledby": ariaLabell
   const [addRoasterInitialValue, setAddRoasterInitialValue] = React.useState("");
 
 
+  const userId = user?.uid;
+
   React.useEffect(() => {
     async function fetchRoasters() {
-      if (user) {
+      if (userId) {
         setIsLoading(true);
         try {
           const [roasters, gRoasters] = await Promise.all([
@@ -166,9 +168,9 @@ export function RoasterCombobox({ value, onChange, "aria-labelledby": ariaLabell
       }
     }
     fetchRoasters();
-  // CRITICAL: Always use user?.uid here. Using the full 'user' object 
+  // CRITICAL: Depend only on primitive userId. Using the full 'user' object
   // causes infinite render loops in Vitest due to reference changes.
-  }, [user?.uid]);
+  }, [userId]);
 
   const roastersList = React.useMemo(() => {
     const combined = [...roasteries, ...privateRoasters, ...globalRoasters.map(r => r.name)];
