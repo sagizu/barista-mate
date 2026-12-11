@@ -71,7 +71,7 @@ A professional Progressive Web App (PWA) designed to manage and perfect your hom
 - **Smart Dial-In Tests**: Comprehensive tests covering dial-in calculation accuracy, feedback logic, and UI state management.
 - **Maintenance Log Tests**: Tests for rendering tasks, handling overdue status, and user-configurable frequencies.
 - **Run Tests**: `npm test`
-- **All tests pass** with 84 passing tests across 15 test files covering core functionality, coffee dial-in math & recipe guidance, API security, OG share & SEO slugs, guest conversion, and UI reliability.
+- **All tests pass** with 89 passing tests across 16 test files covering core functionality, coffee dial-in math & freshness, API security, OG share & SEO slugs, guest conversion, and UI reliability.
 
 ##  Roadmap
 1.  **Full User Authentication**: **✓ Done!** Google sign-in and anonymous login are now implemented.

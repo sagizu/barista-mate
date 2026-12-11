@@ -73,6 +73,7 @@ barista-mate/
 │   ├── fcm.ts                  # Client FCM token registration and foreground message handling
 │   ├── firebase-admin.ts       # Server-side Firebase Admin initialization (Firestore & Messaging)
 │   ├── firestore.ts            # Client Firestore operations (beans, roasters, settings, feedback, TTL caches)
+│   ├── freshness.ts            # Shared roast/opened-date degassing & oxidation freshness evaluator
 │   ├── public-catalog.ts       # Shared server-side loader for public global roasters & beans catalog
 │   ├── rate-limit.ts           # Sliding-window in-memory rate limiter for API routes
 │   ├── roaster-slug.ts         # Hebrew/English URL slug generator & matcher for /explore/[slug]

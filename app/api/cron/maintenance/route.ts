@@ -5,6 +5,7 @@ import { syncCatalogAndPendingVerification } from '@/lib/catalog-sync';
 import { isValidCronSecret } from '@/lib/cron-auth';
 
 const DEFAULT_MAINTENANCE_FREQUENCIES = {
+  lastGroupHeadCleaning: 14,
   lastDescaling: 180,
   waterFilterLastChanged: 60,
   lastBackflush: 60,
@@ -96,6 +97,7 @@ export async function GET(request: Request) {
         .get();
       const maintenanceDates = maintenanceDoc.data() || {};
 
+      let needsGroupHead = false;
       let needsBackflush = false;
       let needsDeepClean = false;
       let needsFilterChange = false;
@@ -112,6 +114,9 @@ export async function GET(request: Request) {
         return daysSince >= frequency;
       };
 
+      if (frequencies.lastGroupHeadCleaning && checkOverdue('lastGroupHeadCleaning', Number(frequencies.lastGroupHeadCleaning))) {
+        needsGroupHead = true;
+      }
       if (frequencies.lastBackflush && checkOverdue('lastBackflush', Number(frequencies.lastBackflush))) {
         needsBackflush = true;
       }
@@ -125,12 +130,13 @@ export async function GET(request: Request) {
         needsFilterChange = true;
       }
 
-      if (!needsBackflush && !needsDeepClean && !needsFilterChange) {
+      if (!needsGroupHead && !needsBackflush && !needsDeepClean && !needsFilterChange) {
         return 0;
       }
 
       let bodyText = 'נדרש לבצע פעולת תחזוקה למכונה: ';
       const tasks: string[] = [];
+      if (needsGroupHead) tasks.push('שטיפת ראש מים');
       if (needsBackflush) tasks.push('ניקוי (Backflush)');
       if (needsDeepClean) tasks.push('ניקוי אבנית');
       if (needsFilterChange) tasks.push('החלפת פילטר');

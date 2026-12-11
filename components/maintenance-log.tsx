@@ -27,6 +27,11 @@ const MAINTENANCE_TASKS: {
   defaultFrequency: number;
 }[] = [
   {
+    key: 'lastGroupHeadCleaning',
+    label: 'שטיפת ראש מים (Group Head)',
+    defaultFrequency: 14,
+  },
+  {
     key: 'lastDescaling',
     label: 'ניקוי אבנית (Descaling)',
     defaultFrequency: 180,
@@ -213,6 +218,19 @@ export function MaintenanceLog({
     handleDateChange(key, today);
   };
 
+  const handleMarkAllDoneToday = () => {
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const allToday: MaintenanceDates = {
+      lastGroupHeadCleaning: today,
+      lastDescaling: today,
+      waterFilterLastChanged: today,
+      lastBackflush: today,
+    };
+    setDates(allToday);
+    setShowDashboard(true);
+    updateMaintenanceDates(allToday);
+  };
+
   const handleEnablePush = async () => {
     if (!auth.currentUser) return;
     setPushLoading(true);
@@ -386,13 +404,22 @@ export function MaintenanceLog({
           title="שמור על התחזוקה של המכונה שלך"
           description="כאן תוכל לתעד ניקיונות, החלפת פילטרים ותחזוקה שוטפת כדי להבטיח קפה מעולה בכל פעם."
           action={
-            <Button
-              onClick={() => setShowDashboard(true)}
-              className="bg-[#C67C4E] text-white hover:bg-[#C67C4E]/90"
-            >
-              <PlusCircle className="h-4 w-4 ml-2" />
-              התחל לתעד
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                onClick={handleMarkAllDoneToday}
+                className="bg-[#C67C4E] text-white hover:bg-[#C67C4E]/90"
+              >
+                <PlusCircle className="h-4 w-4 ml-2" />
+                סמן הכל כבוצע היום
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setShowDashboard(true)}
+                className="border-[#3E2C22] text-[#E6D2B5] hover:bg-[#3E2C22]/50"
+              >
+                התחל לתעד ידנית
+              </Button>
+            </div>
           }
         />
       </div>

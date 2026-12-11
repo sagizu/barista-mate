@@ -5,6 +5,7 @@ export type TasteFeedback = "sour" | "balanced" | "bitter" | "channeling";
 export interface DialInOptions {
   dose?: number;
   yieldGrams?: number;
+  preInfusionSeconds?: number;
   taste?: TasteFeedback;
 }
 
@@ -44,7 +45,15 @@ export function getRecipeGuidance(
 ): RecipeGuidance {
   const clampedRoast = Math.min(5, Math.max(1, roastLevel));
   const targetTime = Math.max(20, baseTimes[drinkType] + (3 - clampedRoast) * 2);
-  const targetRatio = baseRatios[drinkType];
+  // Espresso ratio adapts to roast level (light needs longer ratio, dark shines shorter)
+  const targetRatio =
+    drinkType === "espresso"
+      ? clampedRoast <= 2
+        ? 2.5
+        : clampedRoast === 3
+        ? 2
+        : 1.7
+      : baseRatios[drinkType];
   const recommendedTemp =
     clampedRoast <= 2 ? "93–94°C" : clampedRoast === 3 ? "91–93°C" : "88–90°C";
   const recommendedYield =
@@ -66,7 +75,11 @@ export function calculateSmartDialIn(
 ): DialInResult {
   const clampedRoast = Math.min(5, Math.max(1, roastLevel));
   const safeTime = Math.max(0, time);
-  const rawTarget = baseTimes[drinkType] + (3 - clampedRoast) * 2;
+  const preInfusionBonus =
+    options.preInfusionSeconds && options.preInfusionSeconds > 4
+      ? Math.min(10, Math.round(options.preInfusionSeconds - 4))
+      : 0;
+  const rawTarget = baseTimes[drinkType] + (3 - clampedRoast) * 2 + preInfusionBonus;
   const targetTime = Math.max(20, rawTarget);
 
   const flowRate =

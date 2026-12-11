@@ -2,11 +2,12 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Calculator, BookMarked, Timer, Square, Target, Check, Share2, Thermometer, RotateCcw, Star, Image as ImageIcon } from "lucide-react";
+import { Calculator, BookMarked, Timer, Square, Target, Check, Share2, Thermometer, RotateCcw, Star, Image as ImageIcon, Droplet } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { calculateSmartDialIn, getRecipeGuidance, type DialInResult, type DrinkType, type TasteFeedback } from "@/lib/dial-in";
+import { evaluateBeanFreshness } from "@/lib/freshness";
 import { saveLastShot, updateBean, getRecentShots } from "@/lib/firestore";
 import { trackEvent } from "@/lib/analytics";
 import { showToast } from "@/lib/toast";
@@ -116,9 +117,11 @@ export function SmartDialIn({
     }, [activeBean]);
   
     const [timer, setTimer] = useState(0);
+    const [preInfusionSeconds, setPreInfusionSeconds] = useState<number | null>(null);
     const [isTimerRunning, setIsTimerRunning] = useState(false);
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const startTimeRef = useRef<number | null>(null);
+    const preInfusionRef = useRef<number | null>(null);
   
     const [result, setResult] = useState<DialInResult | null>(null);
     const [addBeanOpen, setAddBeanOpen] = useState(false);
@@ -172,9 +175,11 @@ export function SmartDialIn({
     const parsedDoseVal = doseGrams ? parseFloat(doseGrams) : undefined;
     const parsedYieldVal = yieldGrams ? parseFloat(yieldGrams) : undefined;
     const trimmedGrind = grindInput.trim();
+    const recordedPreInfusion = preInfusionRef.current;
     const dialOptions = {
       ...(parsedDoseVal && parsedDoseVal > 0 ? { dose: parsedDoseVal } : {}),
       ...(parsedYieldVal && parsedYieldVal > 0 ? { yieldGrams: parsedYieldVal } : {}),
+      ...(recordedPreInfusion && recordedPreInfusion > 0 ? { preInfusionSeconds: recordedPreInfusion } : {}),
       ...(selectedTaste ? { taste: selectedTaste } : {}),
     };
     const res =
@@ -196,6 +201,7 @@ export function SmartDialIn({
         ...(effectiveGrinder ? { grinderName: effectiveGrinder } : {}),
         ...(parsedDoseVal && parsedDoseVal > 0 ? { dose: parsedDoseVal } : {}),
         ...(parsedYieldVal && parsedYieldVal > 0 ? { yieldGrams: parsedYieldVal } : {}),
+        ...(recordedPreInfusion && recordedPreInfusion > 0 ? { preInfusionSeconds: recordedPreInfusion } : {}),
         ...(selectedTaste ? { tasteFeedback: selectedTaste } : {}),
         ...(activeBean?.id ? { beanId: activeBean.id } : {}),
     };
@@ -218,6 +224,15 @@ export function SmartDialIn({
         .catch((err) => {
           console.error("Failed to save last shot:", err);
         });
+      // Automatically deduct dose from active bean's remaining grams on new shots
+      if (!isTasteUpdate && activeBean?.id && (activeBean.remainingGrams != null || activeBean.bagWeightGrams)) {
+        const currentRemaining = activeBean.remainingGrams ?? activeBean.bagWeightGrams ?? 0;
+        const shotDose = parsedDoseVal && parsedDoseVal > 0 ? parsedDoseVal : (activeBean.dose || 18);
+        if (currentRemaining > 0) {
+          const nextRemaining = Math.max(0, Math.round(currentRemaining - shotDose));
+          Promise.resolve(updateBean(activeBean.id, { remainingGrams: nextRemaining })).catch(() => {});
+        }
+      }
       setRecentShots((prev) => {
         const entry: DialInRecord = {
           ...newShot,
@@ -250,6 +265,8 @@ export function SmartDialIn({
       handleCalculate(elapsed);
     } else {
       setTimer(0);
+      setPreInfusionSeconds(null);
+      preInfusionRef.current = null;
       setResult(null);
       setIsTimerRunning(true);
       const startedAt = Date.now();
@@ -262,12 +279,24 @@ export function SmartDialIn({
     }
   }, [isTimerRunning, timer, handleCalculate]);
 
+  const handleFirstDrop = () => {
+    if (!isTimerRunning || preInfusionRef.current !== null) return;
+    const elapsed =
+      startTimeRef.current !== null
+        ? Number(((Date.now() - startTimeRef.current) / 1000).toFixed(1))
+        : Number(timer.toFixed(1));
+    preInfusionRef.current = elapsed;
+    setPreInfusionSeconds(elapsed);
+  };
+
   const handleResetTimer = () => {
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
     startTimeRef.current = null;
+    preInfusionRef.current = null;
+    setPreInfusionSeconds(null);
     setIsTimerRunning(false);
     setTimer(0);
     setResult(null);
@@ -429,6 +458,13 @@ export function SmartDialIn({
   };
 
   const isReady = Boolean(drinkType && roastLevel > 0);
+  const freshnessInfo = activeBean
+    ? evaluateBeanFreshness({
+        roastDate: activeBean.roastDate,
+        openedDate: activeBean.openedDate,
+        roastLevel: activeBean.roastLevel,
+      })
+    : null;
   const recipeGuidance =
     drinkType && roastLevel > 0
       ? getRecipeGuidance(drinkType, roastLevel, parsedDose > 0 ? parsedDose : undefined)
@@ -492,6 +528,11 @@ export function SmartDialIn({
                 {effectiveGrinder ? `${activeBean.grindSetting ? ' · ' : ''}${effectiveGrinder}` : ''}
                 {machineName && !activeBean.grindSetting && !effectiveGrinder ? machineName : ''}
               </span>
+            </div>
+          )}
+          {freshnessInfo?.dialInTip && (
+            <div className="rounded-lg border border-amber-500/35 bg-amber-950/20 px-3 py-2 text-xs text-amber-200 text-right">
+              💡 {freshnessInfo.dialInTip}
             </div>
           )}
           {lastShot && (
@@ -596,6 +637,18 @@ export function SmartDialIn({
                 {isTimerRunning ? <Square className="h-8 w-8" /> : <Timer className="h-8 w-8" />}
                 <span>{isTimerRunning ? 'עצור' : 'התחל'}</span>
               </Button>
+              {isTimerRunning && preInfusionSeconds === null && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleFirstDrop}
+                  className="h-10 rounded-full border-[#C67C4E]/50 bg-[#1F1712] text-xs text-[#E6D2B5] hover:bg-[#C67C4E]/20"
+                >
+                  <Droplet className="h-3.5 w-3.5 ml-1.5 text-[#C67C4E]" />
+                  טיפה ראשונה
+                </Button>
+              )}
               {!isTimerRunning && timer > 0 && (
                 <Button
                   type="button"
@@ -624,6 +677,12 @@ export function SmartDialIn({
             >
               {timer.toFixed(1)}s
             </p>
+            {preInfusionSeconds !== null && (
+              <p className="text-xs text-[#C67C4E] font-medium">
+                <Droplet className="inline h-3.5 w-3.5 ml-1" />
+                טיפה ראשונה (Pre-Infusion): <strong dir="ltr">{preInfusionSeconds.toFixed(1)}s</strong>
+              </p>
+            )}
             {recipeGuidance && (isTimerRunning || timer > 0) && (
               <div className="max-w-xs mx-auto space-y-1">
                 <div

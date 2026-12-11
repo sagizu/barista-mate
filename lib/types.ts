@@ -21,6 +21,7 @@ export interface DialInRecord {
   grinderName?: string;
   dose?: number;
   yieldGrams?: number;
+  preInfusionSeconds?: number;
   tasteFeedback?: TasteFeedback;
   beanId?: string | null;
   createdAt: string;
@@ -56,6 +57,8 @@ export interface SavedBean {
   rating?: number | null;
   imageUrl?: string | null;
   bestRecipe?: BestRecipe | null;
+  remainingGrams?: number | null;
+  wouldBuyAgain?: boolean | null;
 }
 
 export interface MaintenanceDates {

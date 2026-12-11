@@ -38,7 +38,7 @@ export function BeanSuggestions({ userBeans, onSelectBean }: BeanSuggestionsProp
     });
 
     sourceBeans.forEach((bean) => {
-      const weight = bean.rating && bean.rating >= 4 ? 2 : 1;
+      const weight = (bean.rating && bean.rating >= 4 ? 2 : 1) + (bean.wouldBuyAgain ? 1 : 0);
       if (bean.flavorTags) {
         bean.flavorTags.forEach((tag) => {
           flavorCounts[tag] = (flavorCounts[tag] || 0) + weight;

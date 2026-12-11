@@ -147,6 +147,7 @@ export default function Dashboard() {
   const [settings, setSettings] = useState<GeneralSettings>({});
   const [settingsInput, setSettingsInput] = useState<GeneralSettings | null>(null);
   const [maintenanceFrequencies, setMaintenanceFrequencies] = useState<{[key: string]: number | ''}>({
+    lastGroupHeadCleaning: 14,
     lastDescaling: 180,
     waterFilterLastChanged: 60,
     lastBackflush: 60,
@@ -251,7 +252,8 @@ export default function Dashboard() {
       }
     };
     
-    return checkOverdue('lastDescaling', 180) || 
+    return checkOverdue('lastGroupHeadCleaning', 14) ||
+           checkOverdue('lastDescaling', 180) || 
            checkOverdue('waterFilterLastChanged', 60) || 
            checkOverdue('lastBackflush', 60);
   }, [maintenanceDates, maintenanceFrequencies]);
@@ -477,6 +479,16 @@ return (
               </div>
               <div className="space-y-4 pt-4 border-t border-[#3E2C22]">
                 <h3 className="font-medium text-lg text-[#EAE0D5]">הגדרות תחזוקה</h3>
+                <div className="space-y-2">
+                    <Label htmlFor="grouphead-frequency">תדירות שטיפת ראש מים (בימים)</Label>
+                    <Input
+                        id="grouphead-frequency"
+                        type="number"
+                        value={maintenanceFrequencies.lastGroupHeadCleaning ?? 14}
+                        onChange={(e) => handleFrequencyChange('lastGroupHeadCleaning', e.target.value === '' ? '' : parseInt(e.target.value, 10))}
+                        className="appearance-none"
+                    />
+                </div>
                 <div className="space-y-2">
                     <Label htmlFor="descaling-frequency">תדירות ניקוי אבנית (בימים)</Label>
                     <Input

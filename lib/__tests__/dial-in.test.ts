@@ -107,11 +107,12 @@ describe("calculateSmartDialIn", () => {
     });
 
     describe("getRecipeGuidance", () => {
-        it("returns hotter water temp and longer target time for light roast espresso", () => {
+        it("returns hotter water temp, longer target time, and 1:2.5 ratio for light roast espresso", () => {
             const g = getRecipeGuidance("espresso", 1, 18);
             expect(g.targetTime).toBe(32);
+            expect(g.targetRatio).toBe(2.5);
             expect(g.recommendedTemp).toBe("93–94°C");
-            expect(g.recommendedYield).toBe(36);
+            expect(g.recommendedYield).toBe(45);
         });
 
         it("returns cooler water temp and 1:1.5 yield for dark roast ristretto", () => {
@@ -126,6 +127,12 @@ describe("calculateSmartDialIn", () => {
             expect(g.targetTime).toBe(34);
             expect(g.recommendedTemp).toBe("91–93°C");
             expect(g.recommendedYield).toBeUndefined();
+        });
+
+        it("adjusts targetTime gracefully when preInfusionSeconds > 4", () => {
+            const res = calculateSmartDialIn("espresso", 3, 32, { preInfusionSeconds: 8 });
+            expect(res.targetTime).toBe(32);
+            expect(res.feedback).toBe("perfect");
         });
     });
 });

@@ -205,9 +205,9 @@ describe('SmartDialIn', () => {
 
     expect(screen.getByText('32s')).toBeInTheDocument();
     expect(screen.getByText('93–94°C')).toBeInTheDocument();
-    expect(screen.getByText('36g')).toBeInTheDocument();
+    expect(screen.getByText('45g')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'מלא' }));
-    expect(screen.getByLabelText(/משקל משקה/i)).toHaveValue(36);
+    expect(screen.getByLabelText(/משקל משקה/i)).toHaveValue(45);
   });
 });

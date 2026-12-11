@@ -1,7 +1,7 @@
 
 "use client";
 
-import { BookOpen, Trash2, PlusCircle, Pencil, Coffee, Filter, X, Share2, Star, Target, Image as ImageIcon, MoreVertical, Search, ChevronDown, Sparkles, Calculator } from "lucide-react";
+import { BookOpen, Trash2, PlusCircle, Pencil, Coffee, Filter, X, Share2, Star, Target, Image as ImageIcon, MoreVertical, Search, ChevronDown, Sparkles, Calculator, Repeat, RotateCcw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,7 +29,8 @@ import { db, auth } from "@/firebase-config";
 import { deleteBean, updateGeneralSettings, updateBean } from "@/lib/firestore";
 import { trackEvent } from "@/lib/analytics";
 import { showToast } from "@/lib/toast";
-import { format, parseISO, differenceInDays } from "date-fns";
+import { format } from "date-fns";
+import { evaluateBeanFreshness } from "@/lib/freshness";
 import type { SavedBean, GeneralSettings } from "@/lib/types";
 import { AddBeanDialog } from "@/components/add-bean-dialog";
 import { HybridDateInput } from "@/components/hybrid-date-input";
@@ -462,6 +463,14 @@ export function BeanLibrary({
                       {bean.rating.toFixed(1)}
                     </span>
                   )}
+                  {bean.wouldBuyAgain && (
+                    <Badge
+                      variant="outline"
+                      className="border-emerald-600/40 bg-emerald-950/30 text-emerald-300 text-[10px] px-1.5 py-0"
+                    >
+                      קנייה חוזרת
+                    </Badge>
+                  )}
                   {bean.pricePerKilo && (
                     <span className="text-xs text-[#EAE0D5]/60">
                       {bean.pricePerKilo.toFixed(0)}₪/ק"ג
@@ -674,38 +683,100 @@ export function BeanLibrary({
                               />
                             </div>
                           </div>
-                          {bean.roastDate && (() => {
-                            try {
-                              const daysSinceRoast = differenceInDays(new Date(), parseISO(bean.roastDate));
-                              if (Number.isNaN(daysSinceRoast) || daysSinceRoast < 0) return null;
-                              const roast = bean.roastLevel || 3;
-                              const restDays = roast <= 2 ? 10 : roast >= 4 ? 3 : 5;
-                              const peakMaxDays = roast <= 2 ? 45 : roast >= 4 ? 25 : 35;
-
-                              if (daysSinceRoast <= restDays) {
-                                return (
-                                  <Badge variant="outline" className="border-amber-500/40 bg-amber-950/30 text-amber-300 text-xs">
-                                    טרי מדי ({daysSinceRoast} ימים מהקלייה · מומלץ {restDays}+ ימי דה-גז)
-                                  </Badge>
-                                );
-                              }
-                              if (daysSinceRoast <= peakMaxDays) {
-                                return (
-                                  <Badge variant="outline" className="border-emerald-500/40 bg-emerald-950/30 text-emerald-300 text-xs">
-                                    בחלון שיא טריות ✨ ({daysSinceRoast} ימים מהקלייה)
-                                  </Badge>
-                                );
-                              }
-                              return (
-                                <Badge variant="outline" className="border-[#C67C4E]/40 bg-[#1F1712] text-[#EAE0D5]/80 text-xs">
-                                  {daysSinceRoast} ימים מהקלייה · מומלץ להדק טחינה
-                                </Badge>
-                              );
-                            } catch {
-                              return null;
-                            }
+                          {(() => {
+                            const freshness = evaluateBeanFreshness({
+                              roastDate: bean.roastDate,
+                              openedDate: activeOpenedDate || bean.openedDate,
+                              roastLevel: bean.roastLevel,
+                            });
+                            if (!freshness) return null;
+                            const badgeClass =
+                              freshness.status === 'resting'
+                                ? 'border-amber-500/40 bg-amber-950/30 text-amber-300 text-xs'
+                                : freshness.status === 'peak'
+                                ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-300 text-xs'
+                                : 'border-[#C67C4E]/40 bg-[#1F1712] text-[#EAE0D5]/80 text-xs';
+                            return (
+                              <Badge variant="outline" className={badgeClass}>
+                                {freshness.badgeText}
+                              </Badge>
+                            );
                           })()}
                         </div>
+
+                        {bean.bagWeightGrams && bean.bagWeightGrams > 0 && (() => {
+                          const totalGrams = bean.bagWeightGrams;
+                          const remaining = bean.remainingGrams != null ? bean.remainingGrams : totalGrams;
+                          const shotDose = bean.dose || 18;
+                          const shotsLeft = Math.floor(remaining / shotDose);
+                          const pct = Math.min(100, Math.max(0, Math.round((remaining / totalGrams) * 100)));
+                          const costPerShot =
+                            bean.pricePaid && bean.pricePaid > 0
+                              ? (bean.pricePaid / (totalGrams / shotDose)).toFixed(1)
+                              : null;
+
+                          const handleLogQuickShot = async () => {
+                            const nextRemaining = Math.max(0, Math.round(remaining - shotDose));
+                            await updateBean(bean.id, { remainingGrams: nextRemaining });
+                            showToast(
+                              nextRemaining <= shotDose * 2
+                                ? `נרשם שוט! נותרו ~${nextRemaining}g — זמן להזמין שקית חדשה ☕`
+                                : `נרשם שוט (-${shotDose}g) · נותרו ~${nextRemaining}g`,
+                              'success'
+                            );
+                          };
+
+                          const handleOpenFreshBag = async () => {
+                            const today = format(new Date(), 'yyyy-MM-dd');
+                            await updateBean(bean.id, { remainingGrams: totalGrams, openedDate: today });
+                            await updateGeneralSettings({ activeBeanOpenedDate: today });
+                            showToast('נפתחה שקית חדשה! המשקל והתאריך אופסו תוך שמירת הטחינה.', 'success');
+                          };
+
+                          return (
+                            <div className="mt-2 rounded-lg border border-[#3E2C22] bg-[#1F1712]/70 p-2.5 space-y-2 max-w-md">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="text-[#E6D2B5]">
+                                  נותרו <strong dir="ltr">~{remaining}g</strong> ({shotsLeft === 0 ? 'השקית נגמרה' : `כ-${shotsLeft} שוטים`})
+                                  {costPerShot && <span className="text-[#EAE0D5]/65"> · ₪{costPerShot}/שוט</span>}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  {remaining > 0 && (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={handleLogQuickShot}
+                                      className="h-7 px-2 text-[11px] border-[#C67C4E]/40 text-[#E6D2B5] hover:bg-[#C67C4E]/15"
+                                    >
+                                      +שוט (-{shotDose}g)
+                                    </Button>
+                                  )}
+                                  {shotsLeft <= 2 && (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={handleOpenFreshBag}
+                                      className="h-7 px-2 text-[11px] border-emerald-600/40 text-emerald-300 hover:bg-emerald-950/40"
+                                    >
+                                      <RotateCcw className="h-3 w-3 ml-1" />
+                                      שקית חדשה
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="h-1.5 w-full rounded-full bg-[#3E2C22] overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all ${
+                                    shotsLeft <= 2 ? 'bg-amber-500' : 'bg-[#C67C4E]'
+                                  }`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })()}
 
                         <div className="flex flex-wrap items-center gap-3">
                           {bean.grindSetting && (
@@ -734,6 +805,28 @@ export function BeanLibrary({
                               כייל עכשיו
                             </Button>
                           )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            aria-pressed={Boolean(bean.wouldBuyAgain)}
+                            onClick={async () => {
+                              const next = !bean.wouldBuyAgain;
+                              await updateBean(bean.id, { wouldBuyAgain: next });
+                              showToast(
+                                next ? 'סומן כ"הייתי קונה שוב" ⭐' : 'הוסר מ"הייתי קונה שוב"',
+                                'success'
+                              );
+                            }}
+                            className={`h-8 text-xs ${
+                              bean.wouldBuyAgain
+                                ? 'border-emerald-600/50 bg-emerald-950/30 text-emerald-300 hover:bg-emerald-900/40'
+                                : 'border-[#3E2C22] text-[#EAE0D5]/80 hover:border-[#C67C4E]/50'
+                            }`}
+                          >
+                            <Repeat className="h-3.5 w-3.5 ml-1.5" />
+                            {bean.wouldBuyAgain ? 'קנייה חוזרת ✓' : 'הייתי קונה שוב'}
+                          </Button>
                         </div>
                         {bean.bestRecipe && (
                           <div className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-950/25 px-2.5 py-1 text-xs text-amber-200 mt-2">
@@ -839,7 +932,15 @@ export function BeanLibrary({
                       </div>
                     )}
 
-                    {bean.pricePerKilo && (
+                    {bean.wouldBuyAgain && (
+                    <Badge
+                      variant="outline"
+                      className="border-emerald-600/40 bg-emerald-950/30 text-emerald-300 text-[10px] px-1.5 py-0"
+                    >
+                      קנייה חוזרת
+                    </Badge>
+                  )}
+                  {bean.pricePerKilo && (
                       <div className="text-sm text-[#EAE0D5]/80 mt-2 font-medium">
                         <span className="font-bold text-[#C67C4E]">{bean.pricePerKilo.toFixed(2)}₪</span> / לק"ג
                       </div>

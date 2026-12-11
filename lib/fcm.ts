@@ -71,6 +71,7 @@ export const requestNotificationPermission = async (userId: string): Promise<boo
         {
           pushToken: currentToken,
           pushTokens: arrayUnion(currentToken),
+          hasPushTokens: true,
         },
         { merge: true }
       );
@@ -107,6 +108,7 @@ export const syncPushTokenIfPermitted = async (userId: string): Promise<string |
         {
           pushToken: currentToken,
           pushTokens: arrayUnion(currentToken),
+          hasPushTokens: true,
         },
         { merge: true }
       );
@@ -142,6 +144,7 @@ export const disableNotificationPermission = async (userId: string): Promise<voi
           await updateDoc(userRef, {
             pushToken: nextPrimaryToken ?? deleteField(),
             pushTokens: arrayRemove(currentToken),
+            hasPushTokens: Boolean(nextPrimaryToken),
           });
           await deleteToken(messagingInstance).catch(() => {});
           return;
@@ -157,6 +160,7 @@ export const disableNotificationPermission = async (userId: string): Promise<voi
   await updateDoc(userRef, {
     pushToken: deleteField(),
     pushTokens: deleteField(),
+    hasPushTokens: false,
   });
 };
 
