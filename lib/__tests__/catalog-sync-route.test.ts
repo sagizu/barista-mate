@@ -69,6 +69,14 @@ describe('/api/catalog/sync security & validation', () => {
       firebase: { sign_in_provider: 'google.com' },
     });
 
+    const emptyReq = new Request('https://example.com/api/catalog/sync', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-token' },
+      body: JSON.stringify({}),
+    });
+    const emptyRes = await POST(emptyReq);
+    expect(emptyRes.status).toBe(400);
+
     const badReq = new Request('https://example.com/api/catalog/sync', {
       method: 'POST',
       headers: { Authorization: 'Bearer valid-token' },

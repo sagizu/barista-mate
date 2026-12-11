@@ -110,7 +110,10 @@ export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
     const validated = validateDirectSubmission(body);
-    if (validated && 'error' in validated) {
+    if (!validated) {
+      return NextResponse.json({ error: 'Submission payload is required' }, { status: 400 });
+    }
+    if ('error' in validated) {
       return NextResponse.json({ error: validated.error }, { status: 400 });
     }
 

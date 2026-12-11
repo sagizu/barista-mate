@@ -25,7 +25,7 @@ describe('Home Page', () => {
     test('renders landing page', () => {
       render(<Home />);
       expect(screen.getByText('Barista Mate')).toBeInTheDocument();
-      expect(screen.getByText('הכלי האולטימטיבי לשיפור חווית האספרסו הביתית שלך.')).toBeInTheDocument();
+      expect(screen.getByText('אספרסו מושלם בכל בוקר — בלי לנחש את הטחינה.')).toBeInTheDocument();
     });
   });
 

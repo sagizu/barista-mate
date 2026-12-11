@@ -33,11 +33,20 @@ export const metadata: Metadata = {
     siteName: "Barista Mate",
     locale: 'he_IL',
     type: 'website',
+    images: [
+      {
+        url: '/api/og/share',
+        width: 1200,
+        height: 630,
+        alt: 'Barista Mate — העוזר האישי לבריסטה הביתי',
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Barista Mate — העוזר האישי לבריסטה הביתי",
     description: "מחשבון כיול חכם, ספריית פולי קפה אישית עם המלצות קהילה, ומעקב תחזוקה למכונת האספרסו.",
+    images: ['/api/og/share'],
   },
   icons: {
     icon: '/icon.svg',

@@ -8,8 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { RoastRatingInput } from '@/components/roast-rating-input';
 import { buildBeanShareUrl } from '@/lib/share-card';
+import { roasterToSlug } from '@/lib/roaster-slug';
 import { trackEvent } from '@/lib/analytics';
-import { Coffee, Search, PlusCircle, ArrowRight } from 'lucide-react';
+import { Coffee, Search, PlusCircle, ArrowRight, ExternalLink } from 'lucide-react';
 import type { RoastLevel } from '@/lib/types';
 
 export interface PublicGlobalBean {
@@ -78,9 +79,17 @@ export function ExploreClient({ roasters, beans }: ExploreClientProps) {
             />
           </div>
           {selectedRoaster && (
-            <Button variant="ghost" onClick={() => setSelectedRoaster(null)} className="text-[#C67C4E]">
-              נקה סינון ({selectedRoaster})
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link href={`/explore/${encodeURIComponent(roasterToSlug(selectedRoaster))}`}>
+                <Button variant="outline" size="sm" className="border-[#C67C4E]/40 text-[#E6D2B5] hover:bg-[#C67C4E]/15">
+                  <ExternalLink className="h-3.5 w-3.5 ml-1.5 text-[#C67C4E]" />
+                  עמוד {selectedRoaster}
+                </Button>
+              </Link>
+              <Button variant="ghost" onClick={() => setSelectedRoaster(null)} className="text-[#C67C4E]">
+                נקה סינון
+              </Button>
+            </div>
           )}
         </div>
 

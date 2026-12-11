@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Calculator, BookMarked, Timer, Square, Target, Check, Share2, Thermometer, RotateCcw, Star } from "lucide-react";
+import { Calculator, BookMarked, Timer, Square, Target, Check, Share2, Thermometer, RotateCcw, Star, Image as ImageIcon } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { calculateSmartDialIn, getRecipeGuidance, type DialInResult, type DrinkT
 import { saveLastShot, updateBean, getRecentShots } from "@/lib/firestore";
 import { trackEvent } from "@/lib/analytics";
 import { showToast } from "@/lib/toast";
-import { buildBeanShareUrl } from "@/lib/share-card";
+import { buildBeanShareUrl, generateBeanShareImage, shareImageOrDownload } from "@/lib/share-card";
 import { signInWithGoogle } from "@/lib/auth";
 import { db, auth } from "@/firebase-config";
 import { doc, getDoc } from "firebase/firestore";
@@ -54,13 +54,24 @@ interface SmartDialInProps {
     grinderName?: string;
     machineName?: string;
     isDemo?: boolean;
+    defaultDrinkType?: DrinkType;
+    defaultRoastLevel?: number;
 }
 
-export function SmartDialIn({ activeBean, grinderName, machineName, isDemo = false }: SmartDialInProps = {}) {
+export function SmartDialIn({
+    activeBean,
+    grinderName,
+    machineName,
+    isDemo = false,
+    defaultDrinkType,
+    defaultRoastLevel = 0,
+}: SmartDialInProps = {}) {
     const [drinkType, setDrinkType] = useState<DrinkType | null>(
-        activeBean?.bestRecipe?.drinkType || null
+        activeBean?.bestRecipe?.drinkType || defaultDrinkType || null
     );
-    const [roastLevel, setRoastLevel] = useState<number>(activeBean?.roastLevel || 0);
+    const [roastLevel, setRoastLevel] = useState<number>(
+        activeBean?.roastLevel || defaultRoastLevel || 0
+    );
     const [grindInput, setGrindInput] = useState<string>(
         activeBean?.bestRecipe?.grindSetting || activeBean?.grindSetting || ""
     );
@@ -326,9 +337,11 @@ export function SmartDialIn({ activeBean, grinderName, machineName, isDemo = fal
   const handleSharePerfectShot = async () => {
     if (!result) return;
     trackEvent('share_clicked', { source: 'smart_dial_in' });
+    const parsedDoseNum = doseGrams && parseFloat(doseGrams) > 0 ? parseFloat(doseGrams) : undefined;
+    const parsedYieldNum = yieldGrams && parseFloat(yieldGrams) > 0 ? parseFloat(yieldGrams) : undefined;
     const ratioNum =
-      doseGrams && yieldGrams && parseFloat(doseGrams) > 0 && parseFloat(yieldGrams) > 0
-        ? ` (יחס 1:${(parseFloat(yieldGrams) / parseFloat(doseGrams)).toFixed(1)})`
+      parsedDoseNum && parsedYieldNum
+        ? ` (יחס 1:${(parsedYieldNum / parsedDoseNum).toFixed(1)})`
         : '';
     const shareUrl = activeBean
       ? buildBeanShareUrl({
@@ -336,12 +349,21 @@ export function SmartDialIn({ activeBean, grinderName, machineName, isDemo = fal
           beanName: activeBean.beanName,
           roastLevel: activeBean.roastLevel,
           grindSetting: grindInput.trim() || activeBean.grindSetting,
+          grinderName: effectiveGrinder || null,
+          dose: parsedDoseNum,
+          yieldGrams: parsedYieldNum,
+          time: result.actualTime,
+          drinkType,
           flavorTags: activeBean.flavorTags,
+          utmSource: 'whatsapp_share',
         })
-      : 'https://barista-mate.vercel.app/';
+      : 'https://barista-mate.vercel.app/dial-in';
 
+    const grindLine = grindInput.trim()
+      ? `דרגת טחינה: ${grindInput.trim()}${effectiveGrinder ? ` (${effectiveGrinder})` : ''}\n`
+      : '';
     const text = activeBean
-      ? `פגעתי בול עם ${activeBean.beanName} (${activeBean.roasterName}) ב-${result.actualTime.toFixed(1)} שניות${ratioNum}! ☕\n${grindInput.trim() ? `דרגת טחינה: ${grindInput.trim()}\n` : ''}לחץ להוסיף את המתכון לספרייה שלך:\n${shareUrl}`
+      ? `פגעתי בול עם ${activeBean.beanName} (${activeBean.roasterName}) ב-${result.actualTime.toFixed(1)} שניות${ratioNum}! ☕\n${grindLine}לחץ להוסיף את המתכון לספרייה שלך:\n${shareUrl}`
       : `חילוץ מושלם של ${translateDrinkType(drinkType || 'espresso')} ב-${result.actualTime.toFixed(1)} שניות${ratioNum} עם Barista Mate ☕\n${shareUrl}`;
 
     if (typeof navigator !== 'undefined' && navigator.share) {
@@ -353,6 +375,47 @@ export function SmartDialIn({ activeBean, grinderName, machineName, isDemo = fal
     } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
       await navigator.clipboard.writeText(text);
       showToast('המתכון הועתק ללוח!', 'success');
+    }
+  };
+
+  const handleShareStoryCard = async () => {
+    if (!result) return;
+    trackEvent('share_clicked', { source: 'smart_dial_in_story' });
+    const parsedDoseNum = doseGrams && parseFloat(doseGrams) > 0 ? parseFloat(doseGrams) : undefined;
+    const parsedYieldNum = yieldGrams && parseFloat(yieldGrams) > 0 ? parseFloat(yieldGrams) : undefined;
+    try {
+      const file = await generateBeanShareImage(
+        {
+          roasterName: activeBean?.roasterName || 'Barista Mate',
+          beanName: activeBean?.beanName || translateDrinkType(drinkType || 'espresso'),
+          roastLevel: (roastLevel || activeBean?.roastLevel || 3) as RoastLevel,
+          grindSetting: grindInput.trim() || activeBean?.grindSetting || null,
+          grinderName: effectiveGrinder || null,
+          flavorTags: activeBean?.flavorTags || [],
+          dose: parsedDoseNum,
+        },
+        {
+          format: 'story',
+          grinderName: effectiveGrinder || null,
+          dose: parsedDoseNum,
+          yieldGrams: parsedYieldNum,
+          time: result.actualTime,
+        }
+      );
+      const outcome = await shareImageOrDownload(
+        file,
+        `מתכון אספרסו ב-${result.actualTime.toFixed(1)}s · Barista Mate`,
+        'מתכון אספרסו לסטורי',
+        'https://barista-mate.vercel.app/'
+      );
+      if (outcome === 'downloaded') {
+        showToast('כרטיס הסטורי (9:16) הורד למכשיר!', 'success');
+      }
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        console.error('Error generating story card:', err);
+        showToast('לא ניתן לייצר כרטיס סטורי כרגע.', 'error');
+      }
     }
   };
 
@@ -697,15 +760,27 @@ export function SmartDialIn({ activeBean, grinderName, machineName, isDemo = fal
                   </Button>
                 )}
                 {result.feedback === 'perfect' && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="bg-[#C67C4E] text-white hover:bg-[#C67C4E]/90"
-                    onClick={handleSharePerfectShot}
-                  >
-                    <Share2 className="h-4 w-4 ml-2" />
-                    שתף מתכון מוצלח ☕
-                  </Button>
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="bg-[#C67C4E] text-white hover:bg-[#C67C4E]/90"
+                      onClick={handleSharePerfectShot}
+                    >
+                      <Share2 className="h-4 w-4 ml-2" />
+                      שתף מתכון מוצלח ☕
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="border-[#C67C4E]/50 text-[#E6D2B5] hover:bg-[#2a1d18]"
+                      onClick={handleShareStoryCard}
+                    >
+                      <ImageIcon className="h-4 w-4 ml-2" />
+                      כרטיס לסטורי (9:16)
+                    </Button>
+                  </>
                 )}
                 <Button
                   variant="outline"

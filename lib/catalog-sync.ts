@@ -53,13 +53,19 @@ export async function syncCatalogAndPendingVerification(
     const ensureRoasterTargeted = async (rawName?: string): Promise<string | null> => {
       const trimmed = (rawName || '').trim();
       if (!trimmed) return null;
-      const staticMatch = roasteries.find((r) => r.trim().toLowerCase() === trimmed.toLowerCase());
+      const lower = trimmed.toLowerCase();
+      const staticMatch = roasteries.find((r) => r.trim().toLowerCase() === lower);
       if (staticMatch) return staticMatch.trim();
+
+      const existingByLower = await roastersCol.where('nameLower', '==', lower).limit(1).get();
+      if (!existingByLower.empty) {
+        return String(existingByLower.docs[0].data()?.name || trimmed);
+      }
 
       const existingSnap = await roastersCol.where('name', '==', trimmed).limit(1).get();
       if (!existingSnap.empty) return trimmed;
 
-      await roastersCol.add({ name: trimmed });
+      await roastersCol.add({ name: trimmed, nameLower: lower });
       promotedRoasters.push(trimmed);
       return trimmed;
     };

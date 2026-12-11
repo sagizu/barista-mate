@@ -32,9 +32,11 @@ barista-mate/
 │   │   ├── cron/maintenance/   # Vercel cron handler for daily maintenance alerts
 │   │   ├── og/share/           # Dynamic 1200x630 WhatsApp/social OG image generator for shared bean recipes
 │   │   └── test-push/          # Authenticated endpoint for testing push notifications
+│   ├── dial-in/                # Public indexable espresso dial-in calculator & timer SEO page
 │   ├── explore/                # Public Israeli specialty coffee catalog (ISR + CollectionPage JSON-LD)
+│   │   └── [slug]/             # Programmatic Hebrew SEO pages per Israeli roaster (ISR + dynamic OG)
 │   ├── privacy/                # Static privacy policy page
-│   ├── share/                  # Shared bean recipe import page (dynamic generateMetadata + /api/og/share + WhatsApp share + guest import)
+│   ├── share/                  # Shared bean recipe import page (dynamic generateMetadata + /api/og/share + full recipe + WhatsApp share + guest import)
 │   ├── error.tsx               # App Router route-level error boundary
 │   ├── global-error.tsx        # App Router root-level error boundary
 │   ├── globals.css             # Global Tailwind directives & CSS variables
@@ -71,7 +73,9 @@ barista-mate/
 │   ├── fcm.ts                  # Client FCM token registration and foreground message handling
 │   ├── firebase-admin.ts       # Server-side Firebase Admin initialization (Firestore & Messaging)
 │   ├── firestore.ts            # Client Firestore operations (beans, roasters, settings, feedback, TTL caches)
+│   ├── public-catalog.ts       # Shared server-side loader for public global roasters & beans catalog
 │   ├── rate-limit.ts           # Sliding-window in-memory rate limiter for API routes
+│   ├── roaster-slug.ts         # Hebrew/English URL slug generator & matcher for /explore/[slug]
 │   ├── storage.ts              # Client image compression & upload to Firebase Storage
 │   ├── toast.ts                # Lightweight event-based Toast dispatcher for unified Hebrew UI feedback
 │   ├── types.ts                # TypeScript domain models (SavedBean, DialInRecord, MaintenanceDates)

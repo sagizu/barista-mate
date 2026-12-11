@@ -17,6 +17,10 @@ export async function generateMetadata({ searchParams }: SharePageProps): Promis
   const roaster = getParam(params.roaster).slice(0, 80);
   const bean = getParam(params.bean).slice(0, 80);
   const grind = getParam(params.grind).slice(0, 40);
+  const grinder = getParam(params.grinder).slice(0, 60);
+  const dose = getParam(params.dose).slice(0, 10);
+  const yieldGrams = getParam(params.yield).slice(0, 10);
+  const time = getParam(params.time).slice(0, 10);
   const roast = getParam(params.roast).slice(0, 4);
   const flavors = getParam(params.flavors).slice(0, 120);
 
@@ -33,7 +37,8 @@ export async function generateMetadata({ searchParams }: SharePageProps): Promis
 
   const title = `המלצת קפה: ${bean} של ${roaster} | Barista Mate`;
   const parts = [
-    grind ? `דרגת טחינה: ${grind}` : null,
+    grind ? `דרגת טחינה: ${grind}${grinder ? ` (${grinder})` : ''}` : null,
+    dose && yieldGrams ? `מתכון: ${dose}g→${yieldGrams}g${time ? ` ב-${time}s` : ''}` : null,
     flavors ? `טעמים: ${flavors}` : null,
     'לחץ להוסיף ישירות לספריית הפולים שלך ב-Barista Mate ☕',
   ].filter(Boolean);
@@ -41,6 +46,10 @@ export async function generateMetadata({ searchParams }: SharePageProps): Promis
 
   const ogParams = new URLSearchParams({ roaster, bean });
   if (grind) ogParams.set('grind', grind);
+  if (grinder) ogParams.set('grinder', grinder);
+  if (dose) ogParams.set('dose', dose);
+  if (yieldGrams) ogParams.set('yield', yieldGrams);
+  if (time) ogParams.set('time', time);
   if (roast) ogParams.set('roast', roast);
   if (flavors) ogParams.set('flavors', flavors);
   const ogImageUrl = `/api/og/share?${ogParams.toString()}`;

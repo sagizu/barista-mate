@@ -148,11 +148,24 @@ export async function generatePassportShareImage(params: {
   return canvasToPngFile(canvas, 'barista-mate-passport.png');
 }
 
-export async function generateBeanShareImage(bean: SavedBean): Promise<File | null> {
+export interface BeanShareImageOptions {
+  format?: 'square' | 'story';
+  grinderName?: string | null;
+  dose?: number | null;
+  yieldGrams?: number | null;
+  time?: number | null;
+}
+
+export async function generateBeanShareImage(
+  bean: Pick<SavedBean, 'roasterName' | 'beanName' | 'roastLevel' | 'grindSetting' | 'grinderName' | 'flavorTags' | 'dose'>,
+  options: BeanShareImageOptions = {}
+): Promise<File | null> {
   if (typeof document === 'undefined') return null;
 
+  const isStory = options.format === 'story';
   const width = 1080;
-  const height = 1080;
+  const height = isStory ? 1920 : 1080;
+  const yOffset = isStory ? 260 : 0;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -165,7 +178,7 @@ export async function generateBeanShareImage(bean: SavedBean): Promise<File | nu
   ctx.direction = 'rtl';
 
   ctx.fillStyle = 'rgba(198, 124, 78, 0.16)';
-  drawRoundedRect(ctx, width / 2 - 190, 90, 380, 58, 29);
+  drawRoundedRect(ctx, width / 2 - 200, 90 + yOffset, 400, 58, 29);
   ctx.fill();
   ctx.strokeStyle = 'rgba(198, 124, 78, 0.5)';
   ctx.lineWidth = 2;
@@ -173,31 +186,54 @@ export async function generateBeanShareImage(bean: SavedBean): Promise<File | nu
 
   ctx.fillStyle = '#E6D2B5';
   ctx.font = 'bold 26px sans-serif';
-  ctx.fillText('☕ המלצת קפה · Barista Mate', width / 2, 128);
+  ctx.fillText('☕ מתכון אספרסו · Barista Mate', width / 2, 128 + yOffset);
 
   // Roaster & Bean
   ctx.fillStyle = '#C67C4E';
   ctx.font = 'bold 38px sans-serif';
-  ctx.fillText(bean.roasterName || '', width / 2, 245);
+  ctx.fillText(bean.roasterName || '', width / 2, 245 + yOffset);
 
   ctx.fillStyle = '#E6D2B5';
   ctx.font = 'bold 62px sans-serif';
-  ctx.fillText(bean.beanName || '', width / 2, 330);
+  ctx.fillText(bean.beanName || '', width / 2, 330 + yOffset);
 
   // Info Card
   ctx.fillStyle = '#1F1712';
-  drawRoundedRect(ctx, 110, 410, width - 220, 360, 32);
+  drawRoundedRect(ctx, 100, 410 + yOffset, width - 200, isStory ? 480 : 370, 32);
   ctx.fill();
   ctx.strokeStyle = '#3E2C22';
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  let currentY = 500;
+  const grinder = options.grinderName || bean.grinderName || '';
+  const dose = options.dose ?? bean.dose ?? null;
+  const yieldGrams = options.yieldGrams ?? null;
+  const time = options.time ?? null;
+
+  let currentY = 495 + yOffset;
   if (bean.grindSetting) {
     ctx.fillStyle = '#EAE0D5';
     ctx.font = 'bold 38px sans-serif';
-    ctx.fillText(`דרגת טחינה: ${bean.grindSetting}`, width / 2, currentY);
-    currentY += 76;
+    ctx.fillText(
+      `דרגת טחינה: ${bean.grindSetting}${grinder ? ` · ${grinder}` : ''}`,
+      width / 2,
+      currentY,
+      width - 240
+    );
+    currentY += 74;
+  }
+
+  if (dose || yieldGrams || time) {
+    const recipeParts = [
+      dose && yieldGrams ? `${dose}g → ${yieldGrams}g` : dose ? `${dose}g קפה` : null,
+      time ? `${time.toFixed(1)}s` : null,
+    ].filter(Boolean);
+    if (recipeParts.length > 0) {
+      ctx.fillStyle = '#E6D2B5';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.fillText(`מתכון: ${recipeParts.join(' · ')}`, width / 2, currentY, width - 240);
+      currentY += 74;
+    }
   }
 
   if (bean.roastLevel) {
@@ -205,35 +241,56 @@ export async function generateBeanShareImage(bean: SavedBean): Promise<File | nu
     ctx.fillStyle = '#C67C4E';
     ctx.font = 'bold 34px sans-serif';
     ctx.fillText(`דרגת קלייה: ${levelDots} (${bean.roastLevel}/5)`, width / 2, currentY);
-    currentY += 76;
+    currentY += 74;
   }
 
   if (bean.flavorTags && bean.flavorTags.length > 0) {
     ctx.fillStyle = '#E6D2B5';
     ctx.font = '500 30px sans-serif';
-    ctx.fillText(`טעמים: ${bean.flavorTags.slice(0, 5).join(' · ')}`, width / 2, currentY);
+    ctx.fillText(`טעמים: ${bean.flavorTags.slice(0, 5).join(' · ')}`, width / 2, currentY, width - 240);
   }
 
+  const footerY = isStory ? 1560 : 875;
   ctx.fillStyle = 'rgba(234, 224, 213, 0.65)';
   ctx.font = '500 28px sans-serif';
-  ctx.fillText('סרוק או פתח את הקישור להוספה לספרייה שלך', width / 2, 875);
+  ctx.fillText('פתח את הקישור להוספת המתכון לספרייה שלך', width / 2, footerY);
 
   ctx.fillStyle = '#C67C4E';
   ctx.font = 'bold 30px sans-serif';
-  ctx.fillText('barista-mate.vercel.app', width / 2, 930);
+  ctx.fillText('barista-mate.vercel.app', width / 2, footerY + 55);
 
-  return canvasToPngFile(canvas, 'barista-mate-bean.png');
+  return canvasToPngFile(canvas, isStory ? 'barista-mate-story.png' : 'barista-mate-bean.png');
 }
 
-export function buildBeanShareUrl(bean: Pick<SavedBean, 'roasterName' | 'beanName' | 'roastLevel' | 'grindSetting' | 'flavorTags'>): string {
+export interface BeanShareUrlInput {
+  roasterName: string;
+  beanName: string;
+  roastLevel?: SavedBean['roastLevel'];
+  grindSetting?: string | null;
+  grinderName?: string | null;
+  dose?: number | null;
+  yieldGrams?: number | null;
+  time?: number | null;
+  drinkType?: string | null;
+  flavorTags?: string[];
+  utmSource?: string;
+}
+
+export function buildBeanShareUrl(bean: BeanShareUrlInput): string {
   const params = new URLSearchParams();
   if (bean.roasterName) params.set('roaster', bean.roasterName);
   if (bean.beanName) params.set('bean', bean.beanName);
   if (bean.roastLevel) params.set('roast', String(bean.roastLevel));
   if (bean.grindSetting) params.set('grind', bean.grindSetting);
+  if (bean.grinderName) params.set('grinder', bean.grinderName);
+  if (bean.dose && bean.dose > 0) params.set('dose', String(bean.dose));
+  if (bean.yieldGrams && bean.yieldGrams > 0) params.set('yield', String(bean.yieldGrams));
+  if (bean.time && bean.time > 0) params.set('time', String(Number(bean.time.toFixed(1))));
+  if (bean.drinkType) params.set('drink', bean.drinkType);
   if (bean.flavorTags && bean.flavorTags.length > 0) {
     params.set('flavors', bean.flavorTags.join(','));
   }
+  if (bean.utmSource) params.set('utm_source', bean.utmSource);
   return `https://barista-mate.vercel.app/share?${params.toString()}`;
 }
 

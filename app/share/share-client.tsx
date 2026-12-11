@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { RoastRatingInput } from '@/components/roast-rating-input';
 import { Coffee, PlusCircle, Check, ArrowRight, Compass, Share2 } from 'lucide-react';
 import { showToast } from '@/lib/toast';
+import { roasterToSlug } from '@/lib/roaster-slug';
 
 export function SharedBeanContent() {
   const searchParams = useSearchParams();
@@ -29,6 +30,13 @@ export function SharedBeanContent() {
       ? (roastParam as RoastLevel)
       : null;
   const grindSetting = (searchParams.get('grind')?.trim() || '').slice(0, 100) || null;
+  const grinderName = (searchParams.get('grinder')?.trim() || '').slice(0, 100) || null;
+  const doseParam = Number(searchParams.get('dose'));
+  const dose = !Number.isNaN(doseParam) && doseParam > 0 && doseParam <= 50 ? doseParam : undefined;
+  const yieldParam = Number(searchParams.get('yield'));
+  const yieldGrams = !Number.isNaN(yieldParam) && yieldParam > 0 && yieldParam <= 200 ? yieldParam : undefined;
+  const timeParam = Number(searchParams.get('time'));
+  const time = !Number.isNaN(timeParam) && timeParam > 0 && timeParam <= 180 ? timeParam : undefined;
   const flavorTags = (searchParams.get('flavors') || '')
     .split(',')
     .map((t) => t.trim())
@@ -67,6 +75,8 @@ export function SharedBeanContent() {
         beanName,
         roastLevel,
         grindSetting,
+        ...(grinderName ? { grinderName } : {}),
+        ...(dose ? { dose } : {}),
         flavorTags,
       });
       trackEvent('share_import_completed', { mode });
@@ -125,10 +135,16 @@ export function SharedBeanContent() {
         <CardTitle className="text-2xl text-[#E6D2B5]">{beanName}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5 text-right">
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           {grindSetting && (
             <Badge className="bg-[#C67C4E]/20 text-[#E6D2B5] border-[#C67C4E]/40">
-              דרגת טחינה: {grindSetting}
+              דרגת טחינה: {grindSetting}{grinderName ? ` · ${grinderName}` : ''}
+            </Badge>
+          )}
+          {(dose || yieldGrams || time) && (
+            <Badge variant="outline" className="border-[#3E2C22] bg-[#0f0a08]/60 text-[#E6D2B5]">
+              {dose && yieldGrams ? <span dir="ltr">{dose}g → {yieldGrams}g</span> : dose ? <span dir="ltr">{dose}g</span> : null}
+              {time ? <span dir="ltr">{dose || yieldGrams ? ' · ' : ''}{time}s</span> : null}
             </Badge>
           )}
           {roastLevel && (
@@ -210,10 +226,10 @@ export function SharedBeanContent() {
               <ArrowRight className="h-4 w-4 ml-2" />
               לדף הבית
             </Button>
-            <Link href="/explore" className="flex-1">
+            <Link href={roasterToSlug(roasterName) ? `/explore/${encodeURIComponent(roasterToSlug(roasterName))}` : '/explore'} className="flex-1">
               <Button variant="ghost" className="w-full text-[#EAE0D5]/80 hover:text-[#E6D2B5]">
                 <Compass className="h-4 w-4 ml-2 text-[#C67C4E]" />
-                למאגר הפולים
+                עוד פולים של {roasterName}
               </Button>
             </Link>
           </div>

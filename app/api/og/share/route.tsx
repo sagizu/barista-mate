@@ -37,6 +37,10 @@ export async function GET(request: NextRequest) {
   const roaster = (searchParams.get('roaster')?.trim() || '').slice(0, 60);
   const bean = (searchParams.get('bean')?.trim() || '').slice(0, 60);
   const grind = (searchParams.get('grind')?.trim() || '').slice(0, 30);
+  const grinder = (searchParams.get('grinder')?.trim() || '').slice(0, 40);
+  const dose = (searchParams.get('dose')?.trim() || '').slice(0, 10);
+  const yieldGrams = (searchParams.get('yield')?.trim() || '').slice(0, 10);
+  const time = (searchParams.get('time')?.trim() || '').slice(0, 10);
   const roastParam = Number(searchParams.get('roast'));
   const roastLevel =
     Number.isInteger(roastParam) && roastParam >= 1 && roastParam <= 5 ? roastParam : null;
@@ -50,6 +54,13 @@ export async function GET(request: NextRequest) {
   const fontFamily = fontData ? 'Heebo' : 'sans-serif';
 
   const hasRecipe = Boolean(roaster && bean);
+  const isRoasterOnly = Boolean(roaster && !bean);
+  const recipeMetric =
+    dose && yieldGrams
+      ? `${dose}g → ${yieldGrams}g${time ? ` · ${time}s` : ''}`
+      : time
+      ? `${time}s`
+      : null;
   const roastDots = roastLevel
     ? '●'.repeat(roastLevel) + '○'.repeat(5 - roastLevel)
     : null;
@@ -92,7 +103,9 @@ export async function GET(request: NextRequest) {
               fontWeight: 600,
             }}
           >
-            {toVisualRtl(hasRecipe ? 'המלצת קפה משותפת' : 'מתכון אספרסו')}
+            {toVisualRtl(
+              hasRecipe ? 'המלצת קפה משותפת' : isRoasterOnly ? 'בית קלייה בישראל' : 'מתכון אספרסו'
+            )}
           </div>
 
           <div
@@ -179,7 +192,24 @@ export async function GET(request: NextRequest) {
                       fontWeight: 600,
                     }}
                   >
-                    {toVisualRtl(`טחינה: ${grind}`)}
+                    {toVisualRtl(`טחינה: ${grind}${grinder ? ` · ${grinder}` : ''}`)}
+                  </div>
+                )}
+                {recipeMetric && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: '12px 24px',
+                      borderRadius: '16px',
+                      background: '#1F1712',
+                      border: '2px solid #3E2C22',
+                      color: '#E6D2B5',
+                      fontSize: '26px',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {recipeMetric}
                   </div>
                 )}
                 {roastDots && (
@@ -229,6 +259,26 @@ export async function GET(request: NextRequest) {
                   ))}
                 </div>
               )}
+            </>
+          ) : isRoasterOnly ? (
+            <>
+              <div
+                style={{
+                  fontSize: '60px',
+                  fontWeight: 800,
+                  color: '#E6D2B5',
+                }}
+              >
+                {toVisualRtl(roaster)}
+              </div>
+              <div
+                style={{
+                  fontSize: '30px',
+                  color: '#C67C4E',
+                }}
+              >
+                {toVisualRtl('פולי קפה מומלצים, דרגות קלייה וכיול אספרסו')}
+              </div>
             </>
           ) : (
             <>

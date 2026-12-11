@@ -47,20 +47,22 @@ const LandingPage = () => {
             </div>
 
             {communityStats && (
-              <Badge
-                variant="outline"
-                className="border-[#C67C4E]/40 bg-[#1F1712] text-[#E6D2B5] px-3 py-1 text-xs font-medium"
-              >
-                <Sparkles className="w-3.5 h-3.5 ml-1.5 text-[#C67C4E]" />
-                כבר במאגר: {communityStats.roasters} בתי קלייה ו-{communityStats.beans} סוגי פולים
-              </Badge>
+              <Link href="/explore" className="hover:opacity-90 transition-opacity">
+                <Badge
+                  variant="outline"
+                  className="border-[#C67C4E]/40 bg-[#1F1712] text-[#E6D2B5] px-3 py-1 text-xs font-medium cursor-pointer hover:border-[#C67C4E]"
+                >
+                  <Sparkles className="w-3.5 h-3.5 ml-1.5 text-[#C67C4E]" />
+                  כבר במאגר: {communityStats.roasters} בתי קלייה ו-{communityStats.beans} סוגי פולים ←
+                </Badge>
+              </Link>
             )}
 
             <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-[#E6D2B5]">
               Barista Mate
             </h1>
             <p className="max-w-[680px] text-lg md:text-xl font-medium text-[#EAE0D5]/90 leading-relaxed">
-              הכלי האולטימטיבי לשיפור חווית האספרסו הביתית שלך.
+              אספרסו מושלם בכל בוקר — בלי לנחש את הטחינה.
             </p>
             <p className="max-w-[560px] text-sm text-[#EAE0D5]/65">
               כוון את הטחינה תוך שניות, שמור את הפולים האהובים עליך, וקבל תזכורות תחזוקה אוטומטיות ישירות לנייד.
@@ -96,9 +98,9 @@ const LandingPage = () => {
             </p>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               onClick={() => setShowDemoDialIn((prev) => !prev)}
-              className="text-xs text-[#C67C4E] hover:text-[#E6D2B5] hover:bg-[#1F1712]"
+              className="w-full border-[#C67C4E]/45 bg-[#C67C4E]/10 text-xs text-[#E6D2B5] hover:bg-[#C67C4E]/20"
             >
               {showDemoDialIn ? 'הסתר הדגמת כיול חכם' : '☕ נסה את מחשבון הכיול עכשיו (ללא הרשמה)'}
             </Button>
@@ -107,7 +109,7 @@ const LandingPage = () => {
 
         {showDemoDialIn && (
           <section className="w-full max-w-xl mx-auto pb-12 text-right">
-            <SmartDialIn isDemo />
+            <SmartDialIn isDemo defaultDrinkType="espresso" defaultRoastLevel={3} />
           </section>
         )}
 
@@ -160,9 +162,12 @@ const LandingPage = () => {
 
       {/* Footer */}
       <footer className="w-full py-6 border-t border-[#3E2C22]/60">
-        <div className="container mx-auto px-4 md:px-6 flex items-center justify-center gap-6">
+        <div className="container mx-auto px-4 md:px-6 flex flex-wrap items-center justify-center gap-6">
           <Link href="/explore" className="text-sm text-[#C67C4E] hover:underline">
             מאגר בתי קלייה ופולים
+          </Link>
+          <Link href="/dial-in" className="text-sm text-[#C67C4E] hover:underline">
+            מחשבון כיול אספרסו
           </Link>
           <Link href="/privacy" className="text-sm text-[#EAE0D5]/60 hover:text-[#C67C4E] hover:underline">
             מדיניות פרטיות
