@@ -13,7 +13,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { RoastRatingInput } from '@/components/roast-rating-input';
-import { Coffee, PlusCircle, Check, ArrowRight, Compass } from 'lucide-react';
+import { Coffee, PlusCircle, Check, ArrowRight, Compass, Share2 } from 'lucide-react';
+import { showToast } from '@/lib/toast';
 
 export function SharedBeanContent() {
   const searchParams = useSearchParams();
@@ -75,6 +76,24 @@ export function SharedBeanContent() {
       setError('לא ניתן להוסיף את הפול כרגע. נסה שוב.');
     } finally {
       setIsAdding(false);
+    }
+  };
+
+  const handleWhatsAppShare = () => {
+    if (!roasterName || !beanName || typeof window === 'undefined') return;
+    trackEvent('share_whatsapp_clicked', { roaster: roasterName });
+    const shareUrl = window.location.href;
+    const text = `☕ המלצת קפה: ${beanName} של ${roasterName}${grindSetting ? ` (טחינה ${grindSetting})` : ''}\n${shareUrl}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleCopyLink = async () => {
+    if (typeof window === 'undefined') return;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast('הקישור הועתק ללוח!', 'success');
+    } catch {
+      showToast('לא ניתן להעתיק את הקישור כרגע.', 'error');
     }
   };
 
@@ -164,6 +183,25 @@ export function SharedBeanContent() {
             </>
           )}
           <div className="flex items-center justify-between gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleWhatsAppShare}
+              className="flex-1 border-emerald-700/50 bg-emerald-950/30 text-emerald-200 hover:bg-emerald-900/40"
+            >
+              <Share2 className="h-4 w-4 ml-2" />
+              שתף ב-WhatsApp
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCopyLink}
+              className="border-[#3E2C22] text-[#EAE0D5] hover:bg-[#3E2C22]/50"
+            >
+              העתק קישור
+            </Button>
+          </div>
+          <div className="flex items-center justify-between gap-2">
             <Button
               variant="outline"
               onClick={() => router.push('/')}

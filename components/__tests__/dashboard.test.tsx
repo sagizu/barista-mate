@@ -132,7 +132,6 @@ describe('Dashboard', () => {
     } as unknown as User;
 
     vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ user: anonymousUser, loading: false });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     render(<Dashboard />);
 
@@ -142,8 +141,10 @@ describe('Dashboard', () => {
     const logoutBtn = screen.getByText('התנתק');
     await user.click(logoutBtn);
 
+    const confirmDeleteBtn = await screen.findByRole('button', { name: 'התנתק ומחק נתונים' });
+    await user.click(confirmDeleteBtn);
+
     await waitFor(() => {
-      expect(window.confirm).toHaveBeenCalled();
       expect(deleteUserData).toHaveBeenCalledWith(anonymousUser.uid);
       expect(deleteUserMock).toHaveBeenCalled();
     });

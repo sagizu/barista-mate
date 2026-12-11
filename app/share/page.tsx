@@ -17,12 +17,17 @@ export async function generateMetadata({ searchParams }: SharePageProps): Promis
   const roaster = getParam(params.roaster).slice(0, 80);
   const bean = getParam(params.bean).slice(0, 80);
   const grind = getParam(params.grind).slice(0, 40);
+  const roast = getParam(params.roast).slice(0, 4);
   const flavors = getParam(params.flavors).slice(0, 120);
 
   if (!roaster || !bean) {
     return {
       title: 'מתכון קפה משותף | Barista Mate',
       description: 'ייבא מתכון אספרסו ודרגת טחינה ישירות לספריית הפולים שלך ב-Barista Mate.',
+      robots: {
+        index: false,
+        follow: true,
+      },
     };
   }
 
@@ -34,20 +39,39 @@ export async function generateMetadata({ searchParams }: SharePageProps): Promis
   ].filter(Boolean);
   const description = parts.join(' · ');
 
+  const ogParams = new URLSearchParams({ roaster, bean });
+  if (grind) ogParams.set('grind', grind);
+  if (roast) ogParams.set('roast', roast);
+  if (flavors) ogParams.set('flavors', flavors);
+  const ogImageUrl = `/api/og/share?${ogParams.toString()}`;
+
   return {
     title,
     description,
+    robots: {
+      index: false,
+      follow: true,
+    },
     openGraph: {
       title,
       description,
       type: 'website',
       locale: 'he_IL',
       siteName: 'Barista Mate',
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: title,
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
+      images: [ogImageUrl],
     },
   };
 }

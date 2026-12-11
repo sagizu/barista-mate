@@ -22,9 +22,12 @@ export async function trackEvent(
     | 'signin_guest'
     | 'dial_in_completed'
     | 'share_clicked'
+    | 'share_whatsapp_clicked'
     | 'share_landing_view'
     | 'share_import_completed'
-    | 'explore_view',
+    | 'explore_view'
+    | 'guest_upgraded_google'
+    | 'guest_banner_dismissed',
   params?: Record<string, string | number | boolean>
 ): Promise<void> {
   try {

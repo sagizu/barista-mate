@@ -29,6 +29,16 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { SmartDialIn } from "@/components/smart-dial-in";
 import { BeanLibrary } from "@/components/bean-library";
 import { MaintenanceLog } from "@/components/maintenance-log";
@@ -39,9 +49,11 @@ import { auth } from "@/firebase-config";
 import { deleteUserData } from '@/lib/user-service';
 import { FeedbackForm } from "./feedback-form";
 import { PwaInstallBanner } from "./pwa-install-banner";
+import { GuestUpgradeBanner } from "./guest-upgrade-banner";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { CoffeePassport } from "./coffee-passport";
 import { showToast } from "@/lib/toast";
+import { upgradeGuestToGoogle } from "@/lib/auth";
 
 function FeedbackTriggerButton({
   feedbackSent,
@@ -96,6 +108,8 @@ export default function Dashboard() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
+  const [guestSignOutOpen, setGuestSignOutOpen] = useState(false);
+  const [isUpgradingGuest, setIsUpgradingGuest] = useState(false);
   const [feedbackSent, setFeedbackSent] = useState(false);
 
   useEffect(() => {
@@ -268,20 +282,36 @@ export default function Dashboard() {
   
   const handleSignOut = async () => {
     if (user?.isAnonymous) {
-      if (window.confirm("אתה מחובר כאורח. הנתונים שלך יימחקו לצמיתות אם תתנתק. האם להמשיך?")) {
-        try {
-          // Delete data from Firestore
-          await deleteUserData(user.uid);
-          // Delete anonymous user from Auth
-          await user.delete();
-        } catch (error) {
-          console.error("Error deleting anonymous user:", error);
-          // In case of error, perform regular sign out to avoid sticking the user
-          await signOut(auth);
-        }
-      }
+      setGuestSignOutOpen(true);
     } else {
       await signOut(auth);
+    }
+  };
+
+  const confirmGuestSignOut = async () => {
+    if (!user) return;
+    setGuestSignOutOpen(false);
+    try {
+      // Delete data from Firestore
+      await deleteUserData(user.uid);
+      // Delete anonymous user from Auth
+      await user.delete();
+    } catch (error) {
+      console.error("Error deleting anonymous user:", error);
+      // In case of error, perform regular sign out to avoid sticking the user
+      await signOut(auth);
+    }
+  };
+
+  const handleUpgradeFromSignOutDialog = async () => {
+    setIsUpgradingGuest(true);
+    try {
+      const result = await upgradeGuestToGoogle();
+      if (result.ok) {
+        setGuestSignOutOpen(false);
+      }
+    } finally {
+      setIsUpgradingGuest(false);
     }
   };
 
@@ -476,8 +506,39 @@ return (
         </Dialog>
       )}
 
+      <AlertDialog open={guestSignOutOpen} onOpenChange={setGuestSignOutOpen}>
+        <AlertDialogContent className="bg-[#1F1712] border-[#3E2C22] text-[#EAE0D5]">
+          <AlertDialogHeader className="text-right">
+            <AlertDialogTitle className="text-[#E6D2B5]">לשמור את הנתונים שלך לפני היציאה?</AlertDialogTitle>
+            <AlertDialogDescription className="text-[#EAE0D5]/80">
+              אתה מחובר כאורח. התנתקות תמחק לצמיתות את הפולים והכיולים שלך. אפשר לשדרג עכשיו לחשבון Google ולשמור את הכל.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+            <Button
+              type="button"
+              onClick={handleUpgradeFromSignOutDialog}
+              disabled={isUpgradingGuest}
+              className="w-full sm:w-auto bg-[#C67C4E] text-white hover:bg-[#C67C4E]/90"
+            >
+              {isUpgradingGuest ? 'מתחבר...' : 'שדרג ל-Google ושמור נתונים'}
+            </Button>
+            <AlertDialogAction
+              onClick={confirmGuestSignOut}
+              className="bg-red-900/80 text-white hover:bg-red-800"
+            >
+              התנתק ומחק נתונים
+            </AlertDialogAction>
+            <AlertDialogCancel className="border-[#3E2C22] bg-transparent text-[#EAE0D5] hover:bg-[#3E2C22]/50">
+              ביטול
+            </AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <main className="flex-1 w-full container mx-auto px-4 py-8 max-w-7xl">
         <PwaInstallBanner />
+        <GuestUpgradeBanner beanCount={beans.length} />
         {beansLoaded && userData !== null && !(beans.length > 0 && hasDialIn && (Boolean(userData?.pushToken) || (Array.isArray(userData?.pushTokens) && userData.pushTokens.length > 0))) && (
           <OnboardingChecklist
             hasBean={beans.length > 0}

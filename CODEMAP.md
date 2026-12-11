@@ -30,10 +30,11 @@ barista-mate/
 │   │   ├── catalog/stats/      # Cached public catalog counts (roasters & beans) for landing page social proof
 │   │   ├── catalog/sync/       # Authenticated catalog sync (CRON_SECRET for GET, registered Firebase ID token for POST)
 │   │   ├── cron/maintenance/   # Vercel cron handler for daily maintenance alerts
+│   │   ├── og/share/           # Dynamic 1200x630 WhatsApp/social OG image generator for shared bean recipes
 │   │   └── test-push/          # Authenticated endpoint for testing push notifications
-│   ├── explore/                # Public Israeli specialty coffee catalog
+│   ├── explore/                # Public Israeli specialty coffee catalog (ISR + CollectionPage JSON-LD)
 │   ├── privacy/                # Static privacy policy page
-│   ├── share/                  # Shared bean recipe import page (dynamic generateMetadata for WhatsApp OG + guest import)
+│   ├── share/                  # Shared bean recipe import page (dynamic generateMetadata + /api/og/share + WhatsApp share + guest import)
 │   ├── error.tsx               # App Router route-level error boundary
 │   ├── global-error.tsx        # App Router root-level error boundary
 │   ├── globals.css             # Global Tailwind directives & CSS variables
@@ -54,6 +55,7 @@ barista-mate/
 │   ├── error-boundary.tsx      # React error boundary catching client runtime crashes
 │   ├── feature-announcement.tsx# Modal highlighting recent feature updates to users
 │   ├── feedback-form.tsx       # User feedback modal writing directly to Firestore
+│   ├── guest-upgrade-banner.tsx# Dismissible in-app banner prompting anonymous guests to link Google and preserve data
 │   ├── hybrid-date-input.tsx   # Dual date picker supporting native input and quick presets
 │   ├── maintenance-log.tsx     # Maintenance tab: task checklist, overdue badges, push toggle
 │   ├── network-status-indicator.tsx # Banner warning users during network disconnection
@@ -63,7 +65,7 @@ barista-mate/
 │   └── user-settings-dialog.tsx# Profile name editor, Coffee Passport, and account deletion
 ├── lib/                        # Core Utilities, Domain Logic & Firebase Services
 │   ├── auth-context.tsx        # React Context providing { user, loading } via onAuthStateChanged
-│   ├── auth.ts                 # Firebase Auth entry points (Google popup & Anonymous guest)
+│   ├── auth.ts                 # Firebase Auth entry points (Google popup, Anonymous guest, & upgradeGuestToGoogle)
 │   ├── community-cache.ts      # Singleton cache for community beans (4-hour duration)
 │   ├── dial-in.ts              # Mathematical engine for espresso extraction calculations
 │   ├── fcm.ts                  # Client FCM token registration and foreground message handling

@@ -9,7 +9,7 @@ A professional Progressive Web App (PWA) designed to manage and perfect your hom
 
 ### 1. User Authentication
 - **Secure Sign-Up & Sign-In**: A unified and secure authentication screen allows users to create an account or log in.
-- **Anonymous/Guest Mode**: Try the app without creating an account. Data is synced to a temporary cloud account. **Note:** Logging out as a guest will permanently delete your data.
+- **Anonymous/Guest Mode**: Try the app without creating an account. Data is synced to a temporary cloud account, with a 1-click upgrade path to Google (`linkWithPopup`) from the in-app banner, account settings, or sign-out dialog so you never lose your beans. **Note:** Logging out as a guest without upgrading will permanently delete your temporary data.
 - **Cloud-Synced Data**: All your data, including beans, orders, and settings, is securely tied to your user account and synced with the cloud.
 
 ### 2. Account Settings
@@ -71,7 +71,7 @@ A professional Progressive Web App (PWA) designed to manage and perfect your hom
 - **Smart Dial-In Tests**: Comprehensive tests covering dial-in calculation accuracy, feedback logic, and UI state management.
 - **Maintenance Log Tests**: Tests for rendering tasks, handling overdue status, and user-configurable frequencies.
 - **Run Tests**: `npm test`
-- **All tests pass** with 71 passing tests across 12 test files covering core functionality, coffee dial-in math, API security, and UI reliability.
+- **All tests pass** with 77 passing tests across 14 test files covering core functionality, coffee dial-in math, API security, OG share rendering, guest conversion, and UI reliability.
 
 ##  Roadmap
 1.  **Full User Authentication**: **✓ Done!** Google sign-in and anonymous login are now implemented.

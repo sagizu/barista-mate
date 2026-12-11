@@ -26,10 +26,11 @@ import {
     AlertDialogTrigger,
   } from "@/components/ui/alert-dialog";
   
-import { updateProfile, GoogleAuthProvider, linkWithPopup, reauthenticateWithPopup } from 'firebase/auth';
+import { updateProfile, GoogleAuthProvider, reauthenticateWithPopup } from 'firebase/auth';
 import { doc, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../firebase-config';
-import { deleteUserData, createUserDocument } from '@/lib/user-service';
+import { deleteUserData } from '@/lib/user-service';
+import { upgradeGuestToGoogle } from '@/lib/auth';
 import type { SavedBean } from '@/lib/types';
 import { CoffeePassport } from './coffee-passport';
 
@@ -48,21 +49,15 @@ const UserSettingsDialog = ({ children, userBeans = [] }: UserSettingsDialogProp
   const [isLinking, setIsLinking] = useState(false);
 
   const handleUpgradeGuestToGoogle = async () => {
-    if (!auth.currentUser || !auth.currentUser.isAnonymous) return;
     setError('');
     setIsLinking(true);
     try {
-      const provider = new GoogleAuthProvider();
-      const result = await linkWithPopup(auth.currentUser, provider);
-      await createUserDocument(result.user);
-      setDisplayName(result.user.displayName || '');
-      setOpen(false);
-    } catch (err: any) {
-      console.error('Error linking guest account:', err);
-      if (err?.code === 'auth/credential-already-in-use') {
-        setError('חשבון Google זה כבר משויך למשתמש קיים.');
-      } else {
-        setError('שגיאה בחיבור לחשבון Google. אנא נסה שוב.');
+      const result = await upgradeGuestToGoogle();
+      if (result.ok) {
+        setDisplayName(result.user.displayName || '');
+        setOpen(false);
+      } else if (result.errorMessage) {
+        setError(result.errorMessage);
       }
     } finally {
       setIsLinking(false);

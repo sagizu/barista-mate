@@ -62,6 +62,24 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
+const webAppJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "Barista Mate",
+  alternateName: "בריסטה מייט — העוזר האישי לבריסטה הביתי",
+  url: "https://barista-mate.vercel.app",
+  inLanguage: "he-IL",
+  applicationCategory: "LifestyleApplication",
+  operatingSystem: "Web, Android, iOS",
+  description:
+    "הכלי האולטימטיבי לבריסטה הביתי: מחשבון כיול חכם לטחינה וזמן חילוץ, ניהול ספריית פולי קפה מומלצים, והתראות תחזוקה למכונת האספרסו.",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "ILS",
+  },
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -70,6 +88,12 @@ export default function RootLayout({
   return (
     <html lang="he" dir="rtl">
       <body className={`${heebo.variable} font-hebrew min-h-screen text-[#EAE0D5] bg-[#0f0a08]`}>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(webAppJsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
         <NetworkStatusIndicator />
         <Toaster />
         <ErrorBoundary>
