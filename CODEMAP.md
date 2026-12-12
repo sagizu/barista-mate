@@ -68,6 +68,7 @@ barista-mate/
 ├── lib/                        # Core Utilities, Domain Logic & Firebase Services
 │   ├── auth-context.tsx        # React Context providing { user, loading } via onAuthStateChanged
 │   ├── auth.ts                 # Firebase Auth entry points (Google popup, Anonymous guest, & upgradeGuestToGoogle)
+│   ├── coffee-economics.ts     # Pure calculator for home cost-per-cup & estimated savings vs cafe prices
 │   ├── community-cache.ts      # Singleton cache for community beans (4-hour duration)
 │   ├── dial-in.ts              # Mathematical engine for espresso extraction calculations & roast/drink recipe guidance
 │   ├── fcm.ts                  # Client FCM token registration and foreground message handling

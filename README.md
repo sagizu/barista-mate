@@ -45,7 +45,7 @@ A professional Progressive Web App (PWA) designed to manage and perfect your hom
 - **Cloud-Synced**: Your maintenance log and custom frequencies are saved to your account and synced across devices.
 
 ### 6. Personal Coffee Passport (מדד קפאין)
-- **Visual Identity Card**: A beautifully designed "Caffeine Index" that aggregates your total beans logged and unique roasters discovered.
+- **Visual Identity & Savings Card**: A "Caffeine Index" that aggregates your total beans logged, unique roasters discovered, taste profile, and estimated home-espresso savings vs. café prices (cost per cup).
 - **Native Sharing**: Share your personalized coffee statistics directly to social media or messaging apps using the native Web Share API.
 
 ### 6. Global Verification System
@@ -71,7 +71,7 @@ A professional Progressive Web App (PWA) designed to manage and perfect your hom
 - **Smart Dial-In Tests**: Comprehensive tests covering dial-in calculation accuracy, feedback logic, and UI state management.
 - **Maintenance Log Tests**: Tests for rendering tasks, handling overdue status, and user-configurable frequencies.
 - **Run Tests**: `npm test`
-- **All tests pass** with 89 passing tests across 16 test files covering core functionality, coffee dial-in math & freshness, API security, OG share & SEO slugs, guest conversion, and UI reliability.
+- **All tests pass** with 93 passing tests across 17 test files covering core functionality, coffee dial-in math, freshness & savings economics, API security, OG share & SEO slugs, guest conversion, and UI reliability.
 
 ##  Roadmap
 1.  **Full User Authentication**: **✓ Done!** Google sign-in and anonymous login are now implemented.

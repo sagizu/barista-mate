@@ -57,6 +57,9 @@ export async function generatePassportShareImage(params: {
   uniqueRoasters: number;
   tasteProfile?: string | null;
   badges?: string[];
+  avgCostPerCup?: number | null;
+  totalSavings?: number | null;
+  estimatedCups?: number | null;
 }): Promise<File | null> {
   if (typeof document === 'undefined') return null;
 
@@ -124,26 +127,48 @@ export async function generatePassportShareImage(params: {
     ctx.fillText(stat.label, x + cardW / 2, cardY + 230);
   });
 
+  // Savings highlight pill (when priced bags exist)
+  let infoY = 765;
+  if (params.totalSavings && params.totalSavings > 0 && params.avgCostPerCup) {
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+    drawRoundedRect(ctx, 110, 735, width - 220, 74, 20);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#6EE7B7';
+    ctx.font = 'bold 29px sans-serif';
+    ctx.fillText(
+      `חיסכון מוערך: ~₪${params.totalSavings.toLocaleString('he-IL')} מול בית קפה (₪${params.avgCostPerCup.toFixed(1)} לכוס) ☕`,
+      width / 2,
+      783,
+      width - 250
+    );
+    infoY = 852;
+  }
+
   // Taste profile & badges
   if (params.tasteProfile) {
     ctx.fillStyle = '#E6D2B5';
-    ctx.font = '600 30px sans-serif';
-    ctx.fillText(`סגנון הקפה שלי: ${params.tasteProfile}`, width / 2, 770, width - 120);
+    ctx.font = '600 28px sans-serif';
+    ctx.fillText(`סגנון הקפה שלי: ${params.tasteProfile}`, width / 2, infoY, width - 120);
+    infoY += 44;
   }
   if (params.badges && params.badges.length > 0) {
     ctx.fillStyle = '#C67C4E';
-    ctx.font = '600 26px sans-serif';
-    ctx.fillText(params.badges.map((b) => `★ ${b}`).join('   '), width / 2, 820, width - 120);
+    ctx.font = '600 25px sans-serif';
+    ctx.fillText(params.badges.map((b) => `★ ${b}`).join('   '), width / 2, infoY, width - 120);
   }
 
   // Footer CTA
   ctx.fillStyle = 'rgba(234, 224, 213, 0.65)';
-  ctx.font = '500 28px sans-serif';
-  ctx.fillText('בואו לנהל את אוסף הקפה והכיול שלכם', width / 2, 910);
+  ctx.font = '500 26px sans-serif';
+  ctx.fillText('בואו לבדוק כמה האספרסו הביתי חוסך לכם', width / 2, 940);
 
   ctx.fillStyle = '#C67C4E';
   ctx.font = 'bold 30px sans-serif';
-  ctx.fillText('barista-mate.vercel.app', width / 2, 965);
+  ctx.fillText('barista-mate.vercel.app', width / 2, 990);
 
   return canvasToPngFile(canvas, 'barista-mate-passport.png');
 }

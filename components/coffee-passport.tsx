@@ -2,10 +2,11 @@
 
 import { useMemo } from "react";
 import type { SavedBean } from "@/lib/types";
-import { Coffee, Store, Award, Share2, Image as ImageIcon, Sparkles } from "lucide-react";
+import { Coffee, Store, Award, Share2, Image as ImageIcon, Sparkles, PiggyBank } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { generatePassportShareImage, shareImageOrDownload } from "@/lib/share-card";
+import { calculateCoffeeSavings } from "@/lib/coffee-economics";
 import { trackEvent } from "@/lib/analytics";
 import { showToast } from "@/lib/toast";
 
@@ -17,6 +18,7 @@ interface CoffeePassportProps {
 export function CoffeePassport({ userBeans = [], userName }: CoffeePassportProps) {
   const totalBeans = userBeans.length;
   const uniqueRoasters = new Set(userBeans.map(b => b.roasterName).filter(Boolean)).size;
+  const savings = useMemo(() => calculateCoffeeSavings(userBeans), [userBeans]);
 
   const tasteProfile = useMemo(() => {
     if (userBeans.length === 0) return null;
@@ -69,7 +71,11 @@ export function CoffeePassport({ userBeans = [], userName }: CoffeePassportProps
   const handleShare = async () => {
     trackEvent('share_clicked', { source: 'coffee_passport_text' });
     const profileLine = tasteProfile ? `\nסגנון הקפה שלי: ${tasteProfile}` : '';
-    const text = `מדד הקפאין שלי ב-Barista Mate ☕\n\n${totalBeans} סוגי פולים באוסף\n${uniqueRoasters} בתי קלייה${profileLine}\n\nבואו לבדוק מה סגנון הקפה שלכם:\nhttps://barista-mate.vercel.app/`;
+    const savingsLine =
+      savings && savings.totalEstimatedSavings > 0
+        ? `\nעלות ממוצעת לכוס בבית: ₪${savings.avgCostPerCup.toFixed(1)} · חיסכון מוערך של ~₪${savings.totalEstimatedSavings.toLocaleString('he-IL')} מול בית קפה!`
+        : '';
+    const text = `מדד הקפאין שלי ב-Barista Mate ☕\n\n${totalBeans} סוגי פולים באוסף\n${uniqueRoasters} בתי קלייה${profileLine}${savingsLine}\n\nבואו לבדוק מה סגנון הקפה שלכם:\nhttps://barista-mate.vercel.app/`;
     
     if (navigator.share) {
       try {
@@ -102,8 +108,15 @@ export function CoffeePassport({ userBeans = [], userName }: CoffeePassportProps
         uniqueRoasters,
         tasteProfile,
         badges: unlockedBadges,
+        avgCostPerCup: savings?.avgCostPerCup ?? null,
+        totalSavings: savings?.totalEstimatedSavings ?? null,
+        estimatedCups: savings?.estimatedCups ?? null,
       });
-      const text = `מדד הקפאין שלי ב-Barista Mate ☕ (${totalBeans} פולים, ${uniqueRoasters} בתי קלייה)`;
+      const savingsSuffix =
+        savings && savings.totalEstimatedSavings > 0
+          ? ` · חיסכון מוערך ~₪${savings.totalEstimatedSavings.toLocaleString('he-IL')} מול בית קפה!`
+          : '';
+      const text = `מדד הקפאין שלי ב-Barista Mate ☕ (${totalBeans} פולים, ${uniqueRoasters} בתי קלייה${savingsSuffix})`;
       await shareImageOrDownload(file, text, 'מדד הקפאין שלי', 'https://barista-mate.vercel.app/');
     } catch (error: any) {
       if (error?.name !== 'AbortError') {
@@ -168,6 +181,29 @@ export function CoffeePassport({ userBeans = [], userName }: CoffeePassportProps
           <Store className="h-5 w-5 text-[#E07A5F] opacity-80" />
         </div>
       </div>
+
+      {savings ? (
+        <div className="relative z-10 rounded-lg border border-emerald-600/35 bg-emerald-950/25 px-3.5 py-3 mb-3 text-right space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300">
+              <PiggyBank className="h-4 w-4 text-emerald-400 shrink-0" />
+              חיסכון מוערך מול בית קפה
+            </span>
+            <span dir="ltr" className="text-lg font-black text-emerald-300">
+              ~₪{savings.totalEstimatedSavings.toLocaleString('he-IL')}
+            </span>
+          </div>
+          <p className="text-[11px] text-[#EAE0D5]/75">
+            ממוצע <strong className="text-[#E6D2B5]">₪{savings.avgCostPerCup.toFixed(1)}</strong> לכוס בבית
+            {' · '}כ-{savings.estimatedCups} כוסות מ-{savings.pricedBagsCount === 1 ? 'שקית אחת' : `${savings.pricedBagsCount} שקיות`} (מול ₪{savings.cafePricePerCup} בבית קפה)
+          </p>
+        </div>
+      ) : (
+        <div className="relative z-10 flex items-center gap-2 rounded-lg border border-[#3E2C22]/70 bg-[#1F1712]/50 px-3 py-2 text-[11px] text-[#EAE0D5]/65 mb-3">
+          <PiggyBank className="h-3.5 w-3.5 text-[#C67C4E] shrink-0" />
+          <span>הזן מחיר ומשקל בשקיות שלך כדי לראות עלות לכוס וכמה חסכת מול בית קפה ☕</span>
+        </div>
+      )}
 
       {tasteProfile && (
         <div className="relative z-10 flex items-center gap-2 rounded-lg border border-[#C67C4E]/30 bg-[#1F1712]/70 px-3 py-2 text-xs text-[#E6D2B5] mb-2">
